@@ -1,3 +1,8 @@
+/**
+ * @file Batch.cpp
+ * @brief Implements the batch lifecycle and validation logic.
+ */
+
 #include "Batch.h"
 
 #include <cmath>

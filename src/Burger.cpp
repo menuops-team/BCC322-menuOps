@@ -1,3 +1,8 @@
+/**
+ * @file Burger.cpp
+ * @brief Implements the aggregate domain model for resources, suppliers, and shipments.
+ */
+
 #include "Burger.h"
 #include "Resource.h"
 #include "Supplier.h"

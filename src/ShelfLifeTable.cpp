@@ -1,3 +1,8 @@
+/**
+ * @file ShelfLifeTable.cpp
+ * @brief Implements the shelf-life registry behavior.
+ */
+
 #include "../include/ShelfLifeTable.h"
 using namespace std;
 

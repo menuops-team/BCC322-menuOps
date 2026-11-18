@@ -1,6 +1,14 @@
+/**
+ * @file main.cpp
+ * @brief Runs the functional test suite for the inventory management workflow.
+ */
+
 #include "funcional_tests.h"
 
-
+/**
+ * @brief Executes all functional tests in sequence.
+ * @return 0 when the suite completes successfully.
+ */
 int main() {
     testP1_cadastrarInsumo();
     testP2_cadastrarFornecedor();

@@ -1,3 +1,8 @@
+/**
+ * @file funcional_tests.cpp
+ * @brief Implements functional tests for the inventory management and logistics workflow.
+ */
+
 #include <cassert>
 #include <string>
 #include <vector>
@@ -16,6 +21,9 @@ using namespace std;
 // ---------------------------------------------------------------
 // P1: Cadastrar insumo (UC1)
 // ---------------------------------------------------------------
+/**
+ * @brief Validates successful creation of a resource and associated shelf life.
+ */
 void testP1_cadastrarInsumo() {
     Burger burger = Burger();
     ResourceBatchService service (burger);
@@ -45,6 +53,9 @@ void testP1_cadastrarInsumo() {
 // ---------------------------------------------------------------
 // P2: Cadastrar fornecedor (UC2)
 // ---------------------------------------------------------------
+/**
+ * @brief Validates supplier registration and correct persistence of supplier data.
+ */
 void testP2_cadastrarFornecedor() {
     Burger burger = Burger();
     ResourceBatchService service(burger);
@@ -75,6 +86,9 @@ void testP2_cadastrarFornecedor() {
 // ---------------------------------------------------------------
 // P3: Registrar entrada de carga (UC3)
 // ---------------------------------------------------------------
+/**
+ * @brief Validates registration of an accepted shipment and its declared resource data.
+ */
 void testP3_registrarEntradaDeCarga() {
     Burger burger = Burger();
     ResourceBatchService service(burger);
@@ -107,6 +121,9 @@ void testP3_registrarEntradaDeCarga() {
 // ---------------------------------------------------------------
 // P4: Abrir lotes (UC4)
 // ---------------------------------------------------------------
+/**
+ * @brief Validates the batch creation process from an accepted shipment.
+ */
 void testP4_abrirLotes() {
     Burger burger = Burger();
     ResourceBatchService service(burger);
@@ -144,6 +161,9 @@ void testP4_abrirLotes() {
 // ---------------------------------------------------------------
 // P5: Indicar lotes para consumo prioritario (UC5)
 // ---------------------------------------------------------------
+/**
+ * @brief Validates priority ordering of batches by expiration date.
+ */
 void testP5_lotesPrioritarios() {
     Burger burger = Burger();
     ResourceBatchService service(burger);
@@ -191,6 +211,9 @@ void testP5_lotesPrioritarios() {
 // ---------------------------------------------------------------
 // A1: Cadastrar insumo duplicado (UC1)
 // ---------------------------------------------------------------
+/**
+ * @brief Ensures the system rejects duplicate resource names.
+ */
 void testA1_cadastrarInsumoDuplicado() {
     Burger burger = Burger();
     ResourceBatchService service(burger);
@@ -220,6 +243,9 @@ void testA1_cadastrarInsumoDuplicado() {
 // ---------------------------------------------------------------
 // A2: Cadastrar fornecedor com CNPJ invalido (UC2)
 // ---------------------------------------------------------------
+/**
+ * @brief Ensures the system rejects invalid supplier registration data.
+ */
 void testA2_cadastrarFornecedorCNPJInvalido() {
     Burger burger = Burger();
     ResourceBatchService service(burger);
@@ -249,6 +275,9 @@ void testA2_cadastrarFornecedorCNPJInvalido() {
 // ---------------------------------------------------------------
 // A3: Carga com divergencia de peso nao e aceita (UC3)
 // ---------------------------------------------------------------
+/**
+ * @brief Ensures a shipment is rejected when measured weight differs from declared quantity.
+ */
 void testA3_aceitarCargaComPesoDiferente() {
     Burger burger = Burger();
     ResourceBatchService service(burger);
@@ -284,6 +313,9 @@ void testA3_aceitarCargaComPesoDiferente() {
 // ---------------------------------------------------------------
 // A4: Abrir lotes de carga nao aceita (UC4)
 // ---------------------------------------------------------------
+/**
+ * @brief Ensures batch opening is blocked for shipments that were not approved.
+ */
 void testA4_abrirLotesCargaNaoAceita() {
     Burger burger = Burger();
     ResourceBatchService service(burger);
@@ -314,6 +346,9 @@ void testA4_abrirLotesCargaNaoAceita() {
 // ---------------------------------------------------------------
 // A7: Lote vencido nao aparece na lista prioritaria (UC5)
 // ---------------------------------------------------------------
+/**
+ * @brief Ensures expired batches are excluded from the consumption priority list.
+ */
 void testA7_loteVencidoNaoAparece() {
     Burger burger = Burger();
     ResourceBatchService service(burger);

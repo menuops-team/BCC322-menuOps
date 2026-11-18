@@ -1,3 +1,8 @@
+/**
+ * @file ResourceBatchService.cpp
+ * @brief Implements the core business logic for resource, shipment, and batch operations.
+ */
+
 #include "ResourceBatchService.h"
 #include "Burger.h"
 #include "Resource.h"

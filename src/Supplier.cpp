@@ -1,3 +1,8 @@
+/**
+ * @file Supplier.cpp
+ * @brief Implements supplier data management and validation.
+ */
+
 #include "../include/Supplier.h"
 using namespace std;
 

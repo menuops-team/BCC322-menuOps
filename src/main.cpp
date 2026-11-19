@@ -1,3 +1,8 @@
+/**
+ * @file main.cpp
+ * @brief Entry point of the project.
+ */
+
 #include <iostream>
 
 int main() {

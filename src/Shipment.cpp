@@ -1,3 +1,8 @@
+/**
+ * @file Shipment.cpp
+ * @brief Implements shipment creation, storage, and quantity tracking.
+ */
+
 #include "../include/Shipment.h"
 using namespace std;
 

@@ -1,3 +1,8 @@
+/**
+ * @file Inventory.cpp
+ * @brief Implements the inventory operations used to manage batches.
+ */
+
 #include "Inventory.h"
 
 using namespace std;

@@ -1,3 +1,8 @@
+/**
+ * @file Date.cpp
+ * @brief Implements date validation and comparison operations.
+ */
+
 #include "../include/Date.h"
 using namespace std;
 

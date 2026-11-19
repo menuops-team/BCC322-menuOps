@@ -1,3 +1,8 @@
+/**
+ * @file Resource.cpp
+ * @brief Implements the resource validation and metadata update logic.
+ */
+
 #include "Resource.h"
 
 #include <stdexcept>

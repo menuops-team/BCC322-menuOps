@@ -80,6 +80,11 @@ make clean       # remove os binários de bin/
 
 ## Histórico de lançamentos
 
+- **0.2.0 — Sprint 4**
+
+  - Documentação do código no padrão Doxygen.
+
+  - Adição de novo cenário de teste.
 * **0.1.0 — Sprint 3**
   * Implementação da estrutura inicial do sistema.
   * Implementação das classes concretas.
@@ -97,8 +102,6 @@ Miguel Andrade - [@migueandrade-ai](https://gitlab.com/migueandrade-ai) - [migue
 Otávio Enrique Lopes de Lima - [@OtavioEnrique](https://gitlab.com/otavio.e.lopes.lima) - [otavio.e.lopes.lima@gmail.com](mailto:otavio.e.lopes.lima@gmail.com)   
 
 Yuri Henrique Reis - [@yuri4417](https://gitlab.com/yuri4417) - [yuri.henrique@aluno.ufop.edu.br](mailto:yuri.henrique@aluno.ufop.edu.br) 
-
-
 
 Projeto acadêmico, sem licença comercial. Veja `DER_menuOPS.pdf` para mais informações.
 

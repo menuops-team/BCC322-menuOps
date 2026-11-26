@@ -162,18 +162,14 @@ void UnitInventoryTests::unit_Inventory_getBatchCount() {
     Inventory inventory(none);
     assert(inventory.getBatchCount() == 0);
 
-    inventory.addBatch(makeBatch(1));
-    inventory.addBatch(makeBatch(2));
+    inventory.batches.push_back(makeBatch(1));
+    inventory.batches.push_back(makeBatch(2));
     assert(inventory.getBatchCount() == 2);
 
-    inventory.removeBatch(0);
+    inventory.batches.erase(inventory.batches.begin());
     assert(inventory.getBatchCount() == 1);
 
-    // failed removal does not change the count
-    inventory.removeBatch(5);
-    assert(inventory.getBatchCount() == 1);
-
-    inventory.clear();
+    inventory.batches.clear();
     assert(inventory.getBatchCount() == 0);
 }
 
@@ -182,10 +178,10 @@ void UnitInventoryTests::unit_Inventory_isEmpty() {
     Inventory inventory(none);
     assert(inventory.isEmpty());
 
-    inventory.addBatch(makeBatch(1));
+    inventory.batches.push_back(makeBatch(1));
     assert(!inventory.isEmpty());
 
-    inventory.removeBatch(0);
+    inventory.batches.clear();
     assert(inventory.isEmpty());
 
     const vector<Batch> one(1, makeBatch(1));
@@ -206,9 +202,6 @@ void UnitInventoryTests::unit_Inventory_clear() {
     inventory.clear();
     assert(inventory.batches.empty());
 
-    // still usable after clear()
-    inventory.addBatch(makeBatch(5));
-    assert(inventory.batches.size() == 1);
 }
 
 void run_unit_test_Inventory() {

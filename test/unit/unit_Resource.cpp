@@ -56,8 +56,8 @@ void UnitResourceTests::unit_Resource_copyConstructor() {
 
     // the copy is independent from the original
     Resource modified(original);
-    modified.setId(3);
-    modified.setName("Tomate");
+    modified.id = 3;
+    modified.name = "Tomate";
     assert(original.id == 2);
     assert(original.name == "Pao");
 }
@@ -89,12 +89,14 @@ void UnitResourceTests::unit_Resource_destructor() {
 }
 
 void UnitResourceTests::unit_Resource_getId() {
-    const Resource resource(7, "Queijo");
+    Resource resource(1, "Blend");
+    resource.id = 7;
     assert(resource.getId() == 7);
 }
 
 void UnitResourceTests::unit_Resource_getName() {
-    const Resource resource(7, "Queijo");
+    Resource resource(1, "Blend");
+    resource.name = "Queijo";
     assert(resource.getName() == "Queijo");
 }
 

@@ -6,6 +6,8 @@
 #include "unit_Date.h"
 #include "unit_Burger.h"
 #include "unit_Inventory.h"
+#include "unit_Resource.h"
+#include "unit_Shipment.h"
 
 /**
  * @brief Runs the unit test suite.
@@ -15,5 +17,7 @@ int main() {
     run_unit_test_Date();
     run_unit_test_Burger();
     run_unit_test_Inventory();
+    run_unit_test_Resource();
+    run_unit_test_Shipment();
     return 0;
 }

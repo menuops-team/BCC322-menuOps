@@ -14,6 +14,7 @@
  * @brief Represents a delivery with received quantities mapped by resource id.
  */
 class Shipment {
+    friend class UnitShipmentTests; ///< Lets the unit tests inspect private state.
 private:
     int id;
     int supplierId;

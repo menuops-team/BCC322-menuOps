@@ -55,8 +55,8 @@ void UnitBatchTests::unit_Batch_copyConstructor() {
     assert(copied.expirationDate == original.expirationDate);
     assert(copied.status == original.status);
 
-    copied.setQuantity(9.0);
-    copied.setStatus(BatchStatus::NEAR_EXPIRATION);
+    copied.quantity = 9.0;
+    copied.status = BatchStatus::NEAR_EXPIRATION;
     assert(original.quantity == 4.5);
     assert(original.status == BatchStatus::AVAILABLE);
 }
@@ -93,14 +93,24 @@ void UnitBatchTests::unit_Batch_destructor() {
 }
 
 void UnitBatchTests::unit_Batch_getters() {
-    const Batch batch = makeBatch();
-    assert(batch.getId() == 1);
-    assert(batch.getResourceId() == 2);
-    assert(batch.getShipmentId() == 3);
-    assert(batch.getQuantity() == 4.5);
-    assert(batch.getPurchasePrice() == 6.75);
-    assert(batch.getExpirationDate() == Date(15, 6, 2030));
-    assert(batch.getStatus() == BatchStatus::AVAILABLE);
+    Batch batch = makeBatch();
+
+    // the attributes are set directly, so only the getters are exercised
+    batch.id = 11;
+    batch.resourceId = 12;
+    batch.shipmentId = 13;
+    batch.quantity = 14.5;
+    batch.purchasePrice = 15.25;
+    batch.expirationDate = Date(1, 2, 2032);
+    batch.status = BatchStatus::EXPIRED;
+
+    assert(batch.getId() == 11);
+    assert(batch.getResourceId() == 12);
+    assert(batch.getShipmentId() == 13);
+    assert(batch.getQuantity() == 14.5);
+    assert(batch.getPurchasePrice() == 15.25);
+    assert(batch.getExpirationDate() == Date(1, 2, 2032));
+    assert(batch.getStatus() == BatchStatus::EXPIRED);
 }
 
 void UnitBatchTests::unit_Batch_setId() {

@@ -19,8 +19,8 @@ void UnitShipmentTests::unit_Shipment_constructor() {
 
 void UnitShipmentTests::unit_Shipment_copyConstructor() {
     Shipment original(1, 2, Date(25, 11, 2026));
-    original.setAccepted(true);
-    original.addResource(10, 5.5);
+    original.accepted = true;
+    original.resources[10] = 5.5;
 
     Shipment copied(original);
     assert(copied.id == 1);
@@ -31,19 +31,19 @@ void UnitShipmentTests::unit_Shipment_copyConstructor() {
     assert(copied.resources.at(10) == 5.5);
 
     // the copy is independent from the original
-    copied.addResource(20, 1.0);
-    copied.setId(9);
+    copied.resources[20] = 1.0;
+    copied.id = 9;
     assert(original.resources.size() == 1);
     assert(original.id == 1);
 }
 
 void UnitShipmentTests::unit_Shipment_operatorAssignment() {
     Shipment assigned(1, 2, Date(1, 1, 2000));
-    assigned.addResource(99, 1.0);
+    assigned.resources[99] = 1.0;
 
     Shipment source(5, 6, Date(25, 11, 2026));
-    source.setAccepted(true);
-    source.addResource(10, 5.5);
+    source.accepted = true;
+    source.resources[10] = 5.5;
 
     Shipment& result = (assigned = source);
     assert(&result == &assigned);
@@ -72,28 +72,29 @@ void UnitShipmentTests::unit_Shipment_destructor() {
 }
 
 void UnitShipmentTests::unit_Shipment_getId() {
-    const Shipment shipment(7, 2, Date(25, 11, 2026));
+    Shipment shipment(1, 2, Date(25, 11, 2026));
+    shipment.id = 7;
     assert(shipment.getId() == 7);
 }
 
 void UnitShipmentTests::unit_Shipment_getSupplierId() {
-    const Shipment shipment(1, 8, Date(25, 11, 2026));
+    Shipment shipment(1, 2, Date(25, 11, 2026));
+    shipment.supplierId = 8;
     assert(shipment.getSupplierId() == 8);
 }
 
 void UnitShipmentTests::unit_Shipment_getReceiptDate() {
-    const Shipment shipment(1, 2, Date(25, 11, 2026));
-    const Date date = shipment.getReceiptDate();
-    assert(date.getDay() == 25);
-    assert(date.getMonth() == 11);
-    assert(date.getYear() == 2026);
+    Shipment shipment(1, 2, Date(1, 1, 2000));
+    shipment.receiptDate = Date(25, 11, 2026);
+    assert(shipment.getReceiptDate() == Date(25, 11, 2026));
 }
 
 void UnitShipmentTests::unit_Shipment_isAccepted() {
     Shipment shipment(1, 2, Date(25, 11, 2026));
+    shipment.accepted = false;
     assert(!shipment.isAccepted());
 
-    shipment.setAccepted(true);
+    shipment.accepted = true;
     assert(shipment.isAccepted());
 }
 
@@ -145,8 +146,8 @@ void UnitShipmentTests::unit_Shipment_addResource() {
 
 void UnitShipmentTests::unit_Shipment_removeResource() {
     Shipment shipment(1, 2, Date(25, 11, 2026));
-    shipment.addResource(10, 5.5);
-    shipment.addResource(20, 3.0);
+    shipment.resources[10] = 5.5;
+    shipment.resources[20] = 3.0;
 
     assert(shipment.removeResource(10));
     assert(shipment.resources.size() == 1);
@@ -166,8 +167,8 @@ void UnitShipmentTests::unit_Shipment_getResources() {
     Shipment shipment(1, 2, Date(25, 11, 2026));
     assert(shipment.getResources().empty());
 
-    shipment.addResource(10, 5.5);
-    shipment.addResource(20, 3.0);
+    shipment.resources[10] = 5.5;
+    shipment.resources[20] = 3.0;
 
     const map<int, double>& resources = shipment.getResources();
     assert(&resources == &shipment.resources);

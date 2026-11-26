@@ -11,26 +11,26 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_constructor() {
 
 void UnitShelfLifeTableTests::unit_ShelfLifeTable_copyConstructor() {
     ShelfLifeTable original;
-    original.setShelfLife(1, 30);
-    original.setShelfLife(2, 7);
+    original.shelfLifeDays[1] = 30;
+    original.shelfLifeDays[2] = 7;
 
     ShelfLifeTable copied(original);
     assert(copied.shelfLifeDays.size() == 2);
     assert(copied.shelfLifeDays.at(1) == 30);
     assert(copied.shelfLifeDays.at(2) == 7);
 
-    copied.setShelfLife(1, 45);
+    copied.shelfLifeDays[1] = 45;
     assert(original.shelfLifeDays.at(1) == 30);
     assert(copied.shelfLifeDays.at(1) == 45);
 }
 
 void UnitShelfLifeTableTests::unit_ShelfLifeTable_operatorAssignment() {
     ShelfLifeTable source;
-    source.setShelfLife(3, 14);
-    source.setShelfLife(4, 60);
+    source.shelfLifeDays[3] = 14;
+    source.shelfLifeDays[4] = 60;
 
     ShelfLifeTable assigned;
-    assigned.setShelfLife(99, 1);
+    assigned.shelfLifeDays[99] = 1;
     ShelfLifeTable& result = (assigned = source);
 
     assert(&result == &assigned);
@@ -43,7 +43,7 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_operatorAssignment() {
     assert(assigned.shelfLifeDays.size() == 2);
     assert(assigned.shelfLifeDays.at(3) == 14);
 
-    assigned.setShelfLife(3, 21);
+    assigned.shelfLifeDays[3] = 21;
     assert(source.shelfLifeDays.at(3) == 14);
 }
 
@@ -75,7 +75,7 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_setShelfLife() {
 
 void UnitShelfLifeTableTests::unit_ShelfLifeTable_getShelfLife() {
     ShelfLifeTable table;
-    table.setShelfLife(10, 30);
+    table.shelfLifeDays[10] = 30;
 
     assert(table.getShelfLife(10) == 30);
     assert(table.getShelfLife(999) == -1);
@@ -85,40 +85,38 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_containsResource() {
     ShelfLifeTable table;
     assert(!table.containsResource(10));
 
-    table.setShelfLife(10, 30);
+    table.shelfLifeDays[10] = 30;
     assert(table.containsResource(10));
     assert(!table.containsResource(11));
 }
 
 void UnitShelfLifeTableTests::unit_ShelfLifeTable_removeResource() {
     ShelfLifeTable table;
-    table.setShelfLife(10, 30);
-    table.setShelfLife(20, 7);
+    table.shelfLifeDays[10] = 30;
+    table.shelfLifeDays[20] = 7;
 
     assert(table.removeResource(10));
-    assert(!table.containsResource(10));
-    assert(table.getShelfLife(10) == -1);
-    assert(table.containsResource(20));
+    assert(table.shelfLifeDays.count(10) == 0);
+    assert(table.shelfLifeDays.count(20) == 1);
+    assert(table.shelfLifeDays.size() == 1);
 
     // Missing resources and repeated removal report false.
     assert(!table.removeResource(10));
     assert(!table.removeResource(999));
+    assert(table.shelfLifeDays.size() == 1);
 }
 
 void UnitShelfLifeTableTests::unit_ShelfLifeTable_clear() {
     ShelfLifeTable table;
-    table.setShelfLife(10, 30);
-    table.setShelfLife(20, 7);
+    table.shelfLifeDays[10] = 30;
+    table.shelfLifeDays[20] = 7;
 
     table.clear();
     assert(table.shelfLifeDays.empty());
-    assert(table.getShelfLife(10) == -1);
 
-    // Clearing an empty table is harmless; it remains usable afterward.
+    // Clearing an empty table is harmless.
     table.clear();
-    table.setShelfLife(30, 90);
-    assert(table.containsResource(30));
-    assert(table.getShelfLife(30) == 90);
+    assert(table.shelfLifeDays.empty());
 }
 
 void run_unit_test_ShelfLifeTable() {

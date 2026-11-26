@@ -11,6 +11,8 @@
  * @brief Represents a civil date and provides comparison and validation operations.
  */
 class Date {
+    friend class UnitDateTests;
+
 private:
     int day;
     int month;

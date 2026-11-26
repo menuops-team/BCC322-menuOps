@@ -13,6 +13,7 @@
  * @brief Represents a resource type managed by the application.
  */
 class Resource {
+    friend class UnitResourceTests; ///< Lets the unit tests inspect private state.
 private:
     int id;
     std::string name;

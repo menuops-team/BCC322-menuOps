@@ -34,7 +34,7 @@ T* searchObject(const vector<T*>& container, int id) {
 
 }
 
-Burger::Burger() : generalInventory(vector<Batch>()) {}
+Burger::Burger() = default;
 
 Burger::~Burger() {
     vector<Resource*>::iterator resourceIt;

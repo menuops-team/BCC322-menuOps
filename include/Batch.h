@@ -14,6 +14,7 @@
  * @brief Represents a single inventory batch associated with a resource and shipment.
  */
 class Batch {
+    friend class UnitBatchTests;
 private:
     int id;
     int resourceId;

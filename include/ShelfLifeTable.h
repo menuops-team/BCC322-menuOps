@@ -13,6 +13,7 @@
  * @brief Stores the shelf-life period associated with each resource identifier.
  */
 class ShelfLifeTable {
+    friend class UnitShelfLifeTableTests;
 private:
     std::map<int, int> shelfLifeDays; ///< <resourceId, lifeDays>
 

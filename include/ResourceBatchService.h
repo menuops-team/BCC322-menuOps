@@ -24,6 +24,7 @@ class Shipment;
  * @brief Coordinates the domain operations that create and validate resources, suppliers, shipments, and batches.
  */
 class ResourceBatchService : public IResourceBatchService {
+    friend class UnitResourceBatchServiceTests;
 private:
     IResourceRepository& resourceRepository;
     ISupplierRepository& supplierRepository;

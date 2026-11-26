@@ -1,0 +1,543 @@
+#include "unit_ResourceBatchService.h"
+
+#include <cassert>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "Batch.h"
+#include "BatchStatus.h"
+#include "Burger.h"
+#include "Date.h"
+#include "Resource.h"
+#include "ResourceBatchService.h"
+#include "ShelfLifeTable.h"
+#include "Shipment.h"
+#include "Supplier.h"
+
+using namespace std;
+
+namespace {
+
+/** Servico ligado a um Burger. Nao copiar (Burger e o servico guardam referencias). */
+struct Fixture {
+    Burger burger;
+    ResourceBatchService service;
+    Fixture() : burger(), service(burger) {}
+};
+
+/** Vida util (dias) usada por todos os recursos criados com addResource. */
+const int SHELF_LIFE_DAYS = 10;
+
+Date makeDate(int day, int month, int year) {
+    return Date(day, month, year);
+}
+
+template <typename F>
+bool throwsRuntimeError(F&& f) {
+    try {
+        f();
+    } catch (const runtime_error&) {
+        return true;
+    }
+    return false;
+}
+
+/** Registra a vida util do recurso, necessaria para o openBatches. */
+void prepareShelfLife(Fixture& fx, int resourceId) {
+    fx.burger.getShelfLifeTable().setShelfLife(resourceId, SHELF_LIFE_DAYS);
+}
+
+int addSupplier(Fixture& fx, const string& cnpj = "12.345.678/0001-90") {
+    return fx.service.createSupplier("Frigorifico Alfa", cnpj,
+                                     "alfa@mail.com", "Entrega em 48h");
+}
+
+/** Cria o recurso e ja registra sua vida util. */
+int addResource(Fixture& fx, const string& name) {
+    int id = fx.service.createResource(name);
+    prepareShelfLife(fx, id);
+    return id;
+}
+
+/** Quantidades medidas iguais as declaradas, na ordem do mapa do shipment. */
+vector<double> exactMeasures(const Shipment* shipment) {
+    vector<double> measured;
+    for (const auto& entry : shipment->getResources())
+        measured.push_back(entry.second);
+    return measured;
+}
+
+/** Cria um shipment com um recurso, aceita e retorna o id. */
+int addAcceptedShipment(Fixture& fx, int supplierId, int resourceId,
+                        const Date& receipt, double quantity) {
+    Shipment draft(1, supplierId, receipt);
+    draft.addResource(resourceId, quantity);
+    int shipmentId = fx.service.createShipment(draft);
+
+    Shipment* stored = fx.burger.searchShipment(shipmentId);
+    assert(stored != nullptr);
+    bool accepted = fx.service.acceptShipment(shipmentId, exactMeasures(stored));
+    assert(accepted);
+    return shipmentId;
+}
+
+size_t inventorySize(Fixture& fx) {
+    return fx.burger.getInventory().getBatches().size();
+}
+
+BatchStatus statusOf(Fixture& fx, size_t index) {
+    return fx.burger.getInventory().getBatches().at(index).getStatus();
+}
+
+} // namespace
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_constructor() {
+    Burger burger;
+    ResourceBatchService service(burger);
+
+    // As quatro referencias internas apontam para o Burger recebido
+    assert(&service.resourceRepository == static_cast<IResourceRepository*>(&burger));
+    assert(&service.supplierRepository == static_cast<ISupplierRepository*>(&burger));
+    assert(&service.shipmentRepository == static_cast<IShipmentRepository*>(&burger));
+    assert(&service.inventoryRepository == static_cast<IInventoryRepository*>(&burger));
+
+    // Estado inicial
+    assert(service.nextBatchId == 1);
+
+    // O construtor nao cria nenhuma entidade
+    assert(burger.getResources().empty());
+    assert(burger.getSuppliers().empty());
+    assert(burger.getShipments().empty());
+    assert(service.getPriorityBatches().empty());
+}
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_constructorRepositories() {
+    Burger resources, suppliers, shipments, inventory;
+    ResourceBatchService service(resources, suppliers, shipments, inventory);
+
+    assert(&service.resourceRepository == static_cast<IResourceRepository*>(&resources));
+    assert(&service.supplierRepository == static_cast<ISupplierRepository*>(&suppliers));
+    assert(&service.shipmentRepository == static_cast<IShipmentRepository*>(&shipments));
+    assert(&service.inventoryRepository == static_cast<IInventoryRepository*>(&inventory));
+    assert(service.nextBatchId == 1);
+
+    // Cada operacao usa o repositorio correto
+    service.createResource("Carne");
+    assert(resources.getResources().size() == 1);
+    assert(suppliers.getResources().empty());
+
+    service.createSupplier("Frigorifico Alfa", "12.345.678/0001-90",
+                           "alfa@mail.com", "Entrega em 48h");
+    assert(suppliers.getSuppliers().size() == 1);
+    assert(resources.getSuppliers().empty());
+}
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_destructor() {
+    Burger burger;
+    int resourceId;
+
+    {
+        ResourceBatchService service(burger);
+        resourceId = service.createResource("Carne");
+    }
+
+    // O servico nao e dono dos repositorios: os dados continuam no Burger
+    assert(burger.searchResource(resourceId) != nullptr);
+    assert(burger.getResources().size() == 1);
+
+    // Destruicao via ponteiro da interface (destrutor virtual)
+    IResourceBatchService* viaInterface = new ResourceBatchService(burger);
+    delete viaInterface;
+}
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_createResource() {
+    Fixture fx;
+
+    int a = fx.service.createResource("Carne");
+    int b = fx.service.createResource("Queijo");
+    assert(a == 1);
+    assert(b == a + 1);
+    assert(fx.burger.getResources().size() == 2);
+
+    // Dados gravados no recurso
+    Resource* r = fx.burger.searchResource(a);
+    assert(r != nullptr);
+    assert(r->getId() == a);
+    assert(r->getName() == "Carne");
+
+    // Nome duplicado
+    assert(throwsRuntimeError([&] { fx.service.createResource("Carne"); }));
+    assert(fx.burger.getResources().size() == 2);
+
+    // Nome vazio ou so com espacos
+    assert(throwsRuntimeError([&] { fx.service.createResource(""); }));
+    assert(throwsRuntimeError([&] { fx.service.createResource("   "); }));
+    assert(fx.burger.getResources().size() == 2);
+
+    // Falhas nao impedem novas criacoes validas
+    int c = fx.service.createResource("Pao");
+    assert(c == b + 1);
+    assert(fx.burger.getResources().size() == 3);
+}
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_createSupplier() {
+    Fixture fx;
+
+    int a = fx.service.createSupplier("Frigorifico Alfa", "12.345.678/0001-90",
+                                      "alfa@mail.com", "Entrega em 48h");
+    int b = fx.service.createSupplier("Hortifruti Beta", "98.765.432/0001-10",
+                                      "beta@mail.com", "Entrega semanal");
+    assert(a == 1);
+    assert(b == a + 1);
+    assert(fx.burger.getSuppliers().size() == 2);
+
+    // Dados gravados no fornecedor (nasce ativo)
+    Supplier* s = fx.burger.searchSupplier(a);
+    assert(s != nullptr);
+    assert(s->getId() == a);
+    assert(s->getName() == "Frigorifico Alfa");
+    assert(s->getCnpj() == "12.345.678/0001-90");
+    assert(s->getContact() == "alfa@mail.com");
+    assert(s->getDeliveryTerms() == "Entrega em 48h");
+    assert(s->isActive() == true);
+
+    // CNPJ duplicado
+    assert(throwsRuntimeError([&] {
+        fx.service.createSupplier("Outro Nome", "12.345.678/0001-90",
+                                  "x@mail.com", "Entrega diaria");
+    }));
+
+    // Nome vazio
+    assert(throwsRuntimeError([&] {
+        fx.service.createSupplier("", "11.111.111/0001-11",
+                                  "x@mail.com", "Entrega diaria");
+    }));
+
+    // CNPJ vazio
+    assert(throwsRuntimeError([&] {
+        fx.service.createSupplier("Sem CNPJ", "",
+                                  "x@mail.com", "Entrega diaria");
+    }));
+
+    assert(fx.burger.getSuppliers().size() == 2);
+}
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_createShipmentByDate() {
+    Fixture fx;
+    int supplierId = addSupplier(fx);
+    Date receipt = makeDate(26, 11, 2026);
+
+    int s1 = fx.service.createShipment(supplierId, receipt);
+    int s2 = fx.service.createShipment(supplierId, makeDate(27, 11, 2026));
+    assert(s1 == 1);
+    assert(s2 == s1 + 1);
+    assert(fx.burger.getShipments().size() == 2);
+
+    // Dados gravados no shipment
+    Shipment* stored = fx.burger.searchShipment(s1);
+    assert(stored != nullptr);
+    assert(stored->getId() == s1);
+    assert(stored->getSupplierId() == supplierId);
+    assert(stored->getReceiptDate() == receipt);
+    assert(stored->isAccepted() == false);
+    assert(stored->getResources().empty());
+
+    // Fornecedor inexistente
+    assert(throwsRuntimeError([&] {
+        fx.service.createShipment(supplierId + 1000, receipt);
+    }));
+
+    // Fornecedor inativo
+    int inactiveId = addSupplier(fx, "98.765.432/0001-10");
+    fx.burger.searchSupplier(inactiveId)->setActive(false);
+    assert(throwsRuntimeError([&] {
+        fx.service.createShipment(inactiveId, receipt);
+    }));
+
+    // Data invalida
+    Date invalid = makeDate(31, 2, 2026);
+    assert(!invalid.isValid());
+    assert(throwsRuntimeError([&] {
+        fx.service.createShipment(supplierId, invalid);
+    }));
+
+    // Falhas nao registram shipments
+    assert(fx.burger.getShipments().size() == 2);
+}
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_createShipmentByObject() {
+    Fixture fx;
+    int supplierId = addSupplier(fx);
+    int resourceId = addResource(fx, "Carne");
+    Date receipt = makeDate(26, 11, 2026);
+
+    // Shipment valido: o servico guarda uma copia e define o id
+    Shipment draft(99, supplierId, receipt);
+    draft.addResource(resourceId, 5.0);
+    int id = fx.service.createShipment(draft);
+
+    assert(id == 1); // o id 99 do rascunho e ignorado
+    assert(fx.burger.getShipments().size() == 1);
+    Shipment* stored = fx.burger.searchShipment(id);
+    assert(stored != nullptr);
+    assert(stored != &draft);
+    assert(stored->getId() == id);
+    assert(stored->getSupplierId() == supplierId);
+    assert(stored->getReceiptDate() == receipt);
+    assert(stored->getResources().size() == 1);
+    assert(stored->getResources().at(resourceId) == 5.0);
+
+    // O mesmo rascunho pode ser registrado de novo (nova copia, novo id)
+    int id2 = fx.service.createShipment(draft);
+    assert(id2 == id + 1);
+    assert(fx.burger.getShipments().size() == 2);
+
+    // Recurso inexistente
+    Shipment badResource(1, supplierId, receipt);
+    badResource.addResource(resourceId + 1000, 1.0);
+    assert(throwsRuntimeError([&] { fx.service.createShipment(badResource); }));
+
+    // Fornecedor inexistente
+    Shipment badSupplier(1, supplierId + 1000, receipt);
+    badSupplier.addResource(resourceId, 1.0);
+    assert(throwsRuntimeError([&] { fx.service.createShipment(badSupplier); }));
+
+    // Fornecedor inativo
+    int inactiveId = addSupplier(fx, "98.765.432/0001-10");
+    fx.burger.searchSupplier(inactiveId)->setActive(false);
+    Shipment fromInactive(1, inactiveId, receipt);
+    fromInactive.addResource(resourceId, 1.0);
+    assert(throwsRuntimeError([&] { fx.service.createShipment(fromInactive); }));
+
+    // Falhas nao registram shipments
+    assert(fx.burger.getShipments().size() == 2);
+}
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_acceptShipment() {
+    Fixture fx;
+    int supplierId = addSupplier(fx);
+    int resourceId = addResource(fx, "Carne");
+    Date receipt = makeDate(26, 11, 2026);
+
+    Shipment draft(1, supplierId, receipt);
+    draft.addResource(resourceId, 5.0);
+
+    // Quantidades conferem: aceita
+    int okId = fx.service.createShipment(draft);
+    Shipment* ok = fx.burger.searchShipment(okId);
+    assert(ok->isAccepted() == false);
+    assert(fx.service.acceptShipment(okId, exactMeasures(ok)) == true);
+    assert(ok->isAccepted() == true);
+
+    // Shipment ja aceito nao e aceito de novo
+    assert(fx.service.acceptShipment(okId, exactMeasures(ok)) == false);
+
+    // Quantidade divergente: rejeita
+    int badId = fx.service.createShipment(draft);
+    Shipment* bad = fx.burger.searchShipment(badId);
+    assert(fx.service.acceptShipment(badId, vector<double>{4.0}) == false);
+    assert(bad->isAccepted() == false);
+
+    // Diferenca dentro da tolerancia: aceita
+    int tolId = fx.service.createShipment(draft);
+    Shipment* tol = fx.burger.searchShipment(tolId);
+    assert(fx.service.acceptShipment(tolId, vector<double>{5.0 + 1e-9}) == true);
+    assert(tol->isAccepted() == true);
+
+    // Numero de medidas diferente do declarado: rejeita
+    int sizeId = fx.service.createShipment(draft);
+    Shipment* sized = fx.burger.searchShipment(sizeId);
+    assert(fx.service.acceptShipment(sizeId, vector<double>{}) == false);
+    assert(fx.service.acceptShipment(sizeId, vector<double>{5.0, 1.0}) == false);
+    assert(sized->isAccepted() == false);
+
+    // Shipment sem itens: rejeita
+    int emptyId = fx.service.createShipment(supplierId, receipt);
+    assert(fx.service.acceptShipment(emptyId, vector<double>{}) == false);
+    assert(fx.burger.searchShipment(emptyId)->isAccepted() == false);
+
+    // Shipment inexistente: rejeita
+    assert(fx.service.acceptShipment(okId + 1000, vector<double>{5.0}) == false);
+}
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
+    Fixture fx;
+    int supplierId = addSupplier(fx);
+    int resourceId = addResource(fx, "Carne");
+    Date receipt = makeDate(10, 11, 2026);
+
+    // Shipment aceito: abre um lote por recurso
+    int shipmentId = addAcceptedShipment(fx, supplierId, resourceId, receipt, 5.0);
+    int before = fx.service.nextBatchId;
+    vector<int> ids = fx.service.openBatches(shipmentId);
+
+    assert(ids.size() == 1);
+    assert(ids[0] == before);
+    assert(fx.service.nextBatchId == before + 1);
+    assert(inventorySize(fx) == 1);
+
+    vector<Batch> batches = fx.service.getPriorityBatches();
+    assert(batches.size() == 1);
+    assert(batches[0].getId() == ids[0]);
+    assert(batches[0].getResourceId() == resourceId);
+    assert(batches[0].getShipmentId() == shipmentId);
+    assert(batches[0].getQuantity() == 5.0);
+    assert(batches[0].getStatus() == BatchStatus::AVAILABLE);
+    // validade = recebimento (10/11/2026) + 10 dias
+    assert(batches[0].getExpirationDate() == makeDate(20, 11, 2026));
+
+    // Um shipment so pode ser aberto uma vez
+    assert(fx.service.openBatches(shipmentId).empty());
+    assert(fx.service.nextBatchId == before + 1);
+    assert(inventorySize(fx) == 1);
+
+    // Shipment com dois recursos: dois lotes com ids unicos
+    int cheeseId = addResource(fx, "Queijo");
+    Shipment draft(2, supplierId, receipt);
+    draft.addResource(resourceId, 2.0);
+    draft.addResource(cheeseId, 3.0);
+    int twoId = fx.service.createShipment(draft);
+    assert(fx.service.acceptShipment(twoId,
+        exactMeasures(fx.burger.searchShipment(twoId))));
+
+    before = fx.service.nextBatchId;
+    vector<int> twoIds = fx.service.openBatches(twoId);
+    assert(twoIds.size() == 2);
+    assert(twoIds[0] == before);
+    assert(twoIds[1] == before + 1);
+    assert(fx.service.nextBatchId == before + 2);
+    assert(inventorySize(fx) == 3);
+    assert(fx.service.getPriorityBatches().size() == 3);
+
+    // Shipment inexistente: nada e aberto
+    before = fx.service.nextBatchId;
+    assert(fx.service.openBatches(shipmentId + 1000).empty());
+    assert(fx.service.nextBatchId == before);
+
+    // Shipment nao aceito: lanca e nao altera o estado
+    int pendingId = fx.service.createShipment(supplierId, receipt);
+    assert(throwsRuntimeError([&] { fx.service.openBatches(pendingId); }));
+    assert(fx.service.nextBatchId == before);
+    assert(inventorySize(fx) == 3);
+
+    // Tudo ou nada: um item sem vida util impede a abertura de todos
+    int lettuceId = fx.service.createResource("Alface"); // sem shelf life
+    Shipment mixed(3, supplierId, receipt);
+    mixed.addResource(resourceId, 1.0);
+    mixed.addResource(lettuceId, 1.0);
+    int mixedId = fx.service.createShipment(mixed);
+    assert(fx.service.acceptShipment(mixedId,
+        exactMeasures(fx.burger.searchShipment(mixedId))));
+
+    assert(fx.service.openBatches(mixedId).empty());
+    assert(fx.service.nextBatchId == before);
+    assert(inventorySize(fx) == 3);
+}
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_getPriorityBatches() {
+    Fixture fx;
+
+    // Sem lotes
+    assert(fx.service.getPriorityBatches().empty());
+
+    int supplierId = addSupplier(fx);
+    int resourceId = addResource(fx, "Carne");
+
+    // A: vence 20/11; B: recebido antes, vence 15/11; C: igual a A (empate)
+    int shipA = addAcceptedShipment(fx, supplierId, resourceId, makeDate(10, 11, 2026), 1.0);
+    int idA = fx.service.openBatches(shipA).at(0);
+    int shipB = addAcceptedShipment(fx, supplierId, resourceId, makeDate(5, 11, 2026), 1.0);
+    int idB = fx.service.openBatches(shipB).at(0);
+    int shipC = addAcceptedShipment(fx, supplierId, resourceId, makeDate(10, 11, 2026), 1.0);
+    int idC = fx.service.openBatches(shipC).at(0);
+
+    // FEFO: menor validade primeiro; empate: menor id
+    vector<Batch> priority = fx.service.getPriorityBatches();
+    assert(priority.size() == 3);
+    assert(priority[0].getId() == idB);
+    assert(priority[1].getId() == idA);
+    assert(priority[2].getId() == idC);
+
+    // Lote proximo do vencimento continua na lista; vencido sai.
+    // Em 17/11: B (15/11) vencido; A e C (20/11) faltam 3 dias.
+    fx.service.reevaluateBatchStatus(makeDate(17, 11, 2026));
+    priority = fx.service.getPriorityBatches();
+    assert(priority.size() == 2);
+    assert(priority[0].getId() == idA);
+    assert(priority[1].getId() == idC);
+    assert(priority[0].getStatus() == BatchStatus::NEAR_EXPIRATION);
+
+    // Em data muito futura, todos vencem e nenhum e prioritario
+    fx.service.reevaluateBatchStatus(makeDate(1, 1, 2200));
+    assert(fx.service.getPriorityBatches().empty());
+}
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_reevaluateBatchStatus() {
+    Fixture fx;
+
+    // Sem lotes: nao lanca e nao altera o estado
+    int before = fx.service.nextBatchId;
+    fx.service.reevaluateBatchStatus(makeDate(26, 11, 2026));
+    assert(fx.service.nextBatchId == before);
+    assert(inventorySize(fx) == 0);
+
+    int supplierId = addSupplier(fx);
+    int resourceId = addResource(fx, "Carne");
+    int shipmentId = addAcceptedShipment(fx, supplierId, resourceId,
+                                         makeDate(10, 11, 2026), 5.0);
+    fx.service.openBatches(shipmentId);
+    assert(inventorySize(fx) == 1);
+    // validade do lote: 20/11/2026
+    assert(statusOf(fx, 0) == BatchStatus::AVAILABLE);
+
+    // Longe do vencimento: disponivel
+    fx.service.reevaluateBatchStatus(makeDate(1, 1, 2000));
+    assert(statusOf(fx, 0) == BatchStatus::AVAILABLE);
+
+    // Faltam 4 dias: ainda disponivel
+    fx.service.reevaluateBatchStatus(makeDate(16, 11, 2026));
+    assert(statusOf(fx, 0) == BatchStatus::AVAILABLE);
+
+    // Faltam 3 dias: proximo do vencimento
+    fx.service.reevaluateBatchStatus(makeDate(17, 11, 2026));
+    assert(statusOf(fx, 0) == BatchStatus::NEAR_EXPIRATION);
+
+    // No proprio dia da validade ainda e valido
+    fx.service.reevaluateBatchStatus(makeDate(20, 11, 2026));
+    assert(statusOf(fx, 0) == BatchStatus::NEAR_EXPIRATION);
+
+    // Um dia depois: vencido
+    fx.service.reevaluateBatchStatus(makeDate(21, 11, 2026));
+    assert(statusOf(fx, 0) == BatchStatus::EXPIRED);
+
+    // Reavaliar com a mesma data e idempotente
+    fx.service.reevaluateBatchStatus(makeDate(21, 11, 2026));
+    assert(statusOf(fx, 0) == BatchStatus::EXPIRED);
+
+    // Data invalida e ignorada
+    fx.service.reevaluateBatchStatus(makeDate(31, 2, 2026));
+    assert(statusOf(fx, 0) == BatchStatus::EXPIRED);
+
+    // Voltar a uma data anterior recalcula o status
+    fx.service.reevaluateBatchStatus(makeDate(1, 1, 2000));
+    assert(statusOf(fx, 0) == BatchStatus::AVAILABLE);
+
+    // Reavaliar nao altera quantidade nem ids
+    assert(fx.burger.getInventory().getBatches().at(0).getQuantity() == 5.0);
+    assert(fx.service.nextBatchId == before + 1);
+}
+
+void run_unit_test_ResourceBatchService() {
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_constructor();
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_constructorRepositories();
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_destructor();
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_createResource();
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_createSupplier();
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_createShipmentByDate();
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_createShipmentByObject();
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_acceptShipment();
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches();
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_getPriorityBatches();
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_reevaluateBatchStatus();
+}

@@ -7,6 +7,7 @@
 #include "unit_Inventory.h"
 #include "unit_Resource.h"
 #include "unit_Shipment.h"
+#include "unit_ShelfLifeTable.h"
 
 /**
  * @brief Runs the unit test suite.
@@ -17,5 +18,6 @@ int main() {
     run_unit_test_Inventory();
     run_unit_test_Resource();
     run_unit_test_Shipment();
+    run_unit_test_ShelfLifeTable();
     return 0;
 }

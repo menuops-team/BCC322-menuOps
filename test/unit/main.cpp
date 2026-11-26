@@ -4,6 +4,7 @@
  */
 
 #include "unit_Date.h"
+#include "unit_Burger.h"
 #include "unit_Inventory.h"
 
 /**
@@ -12,6 +13,7 @@
  */
 int main() {
     run_unit_test_Date();
+    run_unit_test_Burger();
     run_unit_test_Inventory();
     return 0;
 }

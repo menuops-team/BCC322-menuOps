@@ -20,6 +20,8 @@ class Shipment;
  * @brief Domain root that owns the collections and inventory state of the application.
  */
 class Burger {
+    friend class UnitBurgerTests;
+
     std::vector<Resource*> resourceList;
     std::vector<Supplier*> supplierList;
     std::vector<Shipment*> shipmentList;

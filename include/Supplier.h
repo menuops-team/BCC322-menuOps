@@ -13,6 +13,7 @@
  * @brief Represents a supplier that can provide resources and shipments.
  */
 class Supplier {
+    friend class UnitSupplierTests; ///< Lets the unit tests inspect private state.
 private:
     int id;
     std::string name;

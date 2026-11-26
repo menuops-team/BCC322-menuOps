@@ -10,6 +10,7 @@
 #include "unit_Resource.h"
 #include "unit_Shipment.h"
 #include "unit_ShelfLifeTable.h"
+#include "unit_Supplier.h"
 
 /**
  * @brief Runs the unit test suite.
@@ -23,5 +24,6 @@ int main() {
     run_unit_test_Resource();
     run_unit_test_Shipment();
     run_unit_test_ShelfLifeTable();
+    run_unit_test_Supplier();
     return 0;
 }

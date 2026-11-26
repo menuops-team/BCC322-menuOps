@@ -19,7 +19,7 @@ private:
     std::vector<Batch> batches;
 
 public:
-    Inventory() = delete;
+    Inventory() = default;
 
     /**
      * @brief Creates an inventory initialized with a given batch list.

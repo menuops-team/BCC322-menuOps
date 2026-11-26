@@ -23,6 +23,7 @@ void UnitBurgerTests::unit_Burger_constructor() {
     assert(burger.resourceList.empty());
     assert(burger.supplierList.empty());
     assert(burger.shipmentList.empty());
+    assert(burger.generalInventory.isEmpty());
 }
 
 void UnitBurgerTests::unit_Burger_destructor() {

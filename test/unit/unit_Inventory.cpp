@@ -15,6 +15,9 @@ static Batch makeBatch(int id) {
 }
 
 void UnitInventoryTests::unit_Inventory_constructor() {
+    const Inventory defaultInventory{};
+    assert(defaultInventory.batches.empty());
+
     const vector<Batch> none;
     const Inventory empty(none);
     assert(empty.batches.empty());
@@ -33,10 +36,8 @@ void UnitInventoryTests::unit_Inventory_constructor() {
 }
 
 void UnitInventoryTests::unit_Inventory_copyConstructor() {
-    vector<Batch> initial;
-    initial.push_back(makeBatch(1));
-    initial.push_back(makeBatch(2));
-    Inventory original(initial);
+    Inventory original;
+    original.batches = {makeBatch(1), makeBatch(2)};
 
     Inventory copied(original);
     assert(copied.batches.size() == 2);
@@ -50,13 +51,11 @@ void UnitInventoryTests::unit_Inventory_copyConstructor() {
 }
 
 void UnitInventoryTests::unit_Inventory_operatorAssignment() {
-    vector<Batch> initial;
-    initial.push_back(makeBatch(1));
-    initial.push_back(makeBatch(2));
-    const Inventory source(initial);
+    Inventory source;
+    source.batches = {makeBatch(1), makeBatch(2)};
 
-    const vector<Batch> one(1, makeBatch(9));
-    Inventory assigned(one);
+    Inventory assigned;
+    assigned.batches.push_back(makeBatch(9));
 
     Inventory& result = (assigned = source);
     assert(&result == &assigned);
@@ -73,19 +72,17 @@ void UnitInventoryTests::unit_Inventory_operatorAssignment() {
 
 void UnitInventoryTests::unit_Inventory_destructor() {
     {
-        const vector<Batch> one(1, makeBatch(1));
-        const Inventory inventory(one);
-        (void)inventory;
+        Inventory inventory;
+        inventory.batches.push_back(makeBatch(1));
     }
 
-    const vector<Batch> one(1, makeBatch(1));
-    Inventory* dynamic = new Inventory(one);
+    Inventory* dynamic = new Inventory;
+    dynamic->batches.push_back(makeBatch(1));
     delete dynamic;
 }
 
 void UnitInventoryTests::unit_Inventory_addBatch() {
-    const vector<Batch> none;
-    Inventory inventory(none);
+    Inventory inventory;
 
     inventory.addBatch(makeBatch(1));
     assert(inventory.batches.size() == 1);
@@ -111,11 +108,8 @@ void UnitInventoryTests::unit_Inventory_addBatch() {
 }
 
 void UnitInventoryTests::unit_Inventory_removeBatch() {
-    vector<Batch> initial;
-    initial.push_back(makeBatch(1));
-    initial.push_back(makeBatch(2));
-    initial.push_back(makeBatch(3));
-    Inventory inventory(initial);
+    Inventory inventory;
+    inventory.batches = {makeBatch(1), makeBatch(2), makeBatch(3)};
 
     // invalid indexes keep the inventory unchanged
     assert(!inventory.removeBatch(-1));
@@ -138,10 +132,8 @@ void UnitInventoryTests::unit_Inventory_removeBatch() {
 }
 
 void UnitInventoryTests::unit_Inventory_getBatches() {
-    vector<Batch> initial;
-    initial.push_back(makeBatch(1));
-    initial.push_back(makeBatch(2));
-    Inventory inventory(initial);
+    Inventory inventory;
+    inventory.batches = {makeBatch(1), makeBatch(2)};
 
     // non-const: changes through the reference reach the inventory
     vector<Batch>& mutableRef = inventory.getBatches();
@@ -158,8 +150,7 @@ void UnitInventoryTests::unit_Inventory_getBatches() {
 }
 
 void UnitInventoryTests::unit_Inventory_getBatchCount() {
-    const vector<Batch> none;
-    Inventory inventory(none);
+    Inventory inventory;
     assert(inventory.getBatchCount() == 0);
 
     inventory.batches.push_back(makeBatch(1));
@@ -174,26 +165,20 @@ void UnitInventoryTests::unit_Inventory_getBatchCount() {
 }
 
 void UnitInventoryTests::unit_Inventory_isEmpty() {
-    const vector<Batch> none;
-    Inventory inventory(none);
+    Inventory inventory;
     assert(inventory.isEmpty());
 
     inventory.batches.push_back(makeBatch(1));
-    assert(!inventory.isEmpty());
+    const Inventory& filled = inventory;
+    assert(!filled.isEmpty());
 
     inventory.batches.clear();
     assert(inventory.isEmpty());
-
-    const vector<Batch> one(1, makeBatch(1));
-    const Inventory filled(one);
-    assert(!filled.isEmpty());
 }
 
 void UnitInventoryTests::unit_Inventory_clear() {
-    vector<Batch> initial;
-    initial.push_back(makeBatch(1));
-    initial.push_back(makeBatch(2));
-    Inventory inventory(initial);
+    Inventory inventory;
+    inventory.batches = {makeBatch(1), makeBatch(2)};
 
     inventory.clear();
     assert(inventory.batches.empty());

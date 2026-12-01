@@ -1,3 +1,8 @@
+/**
+ * @file unit_ResourceBatchService.cpp
+ * @brief Implements the unit tests for ResourceBatchService.
+ */
+
 #include "unit_ResourceBatchService.h"
 
 #include <cassert>
@@ -7,7 +12,7 @@
 
 #include "Batch.h"
 #include "BatchStatus.h"
-#include "Burger.h"
+#include "BurgerStore.h"
 #include "Date.h"
 #include "Resource.h"
 #include "ResourceBatchService.h"
@@ -19,20 +24,36 @@ using namespace std;
 
 namespace {
 
-/** Servico ligado a um Burger. Nao copiar (Burger e o servico guardam referencias). */
+/**
+ * @brief Bundles the store and service used by a service unit test.
+ * @details The fixture is not copied because the service retains a reference to its store.
+ */
 struct Fixture {
-    Burger burger;
+    BurgerStore burger;
     ResourceBatchService service;
     Fixture() : burger(), service(burger) {}
 };
 
-/** Vida util (dias) usada por todos os recursos criados com addResource. */
+/** @brief Shelf life in days used by the resource test helpers. */
 const int SHELF_LIFE_DAYS = 10;
 
+/**
+ * @brief Creates a calendar date for the test cases.
+ * @param day Day of month.
+ * @param month Month of year.
+ * @param year Calendar year.
+ * @return The requested date value.
+ */
 Date makeDate(int day, int month, int year) {
     return Date(day, month, year);
 }
 
+/**
+ * @brief Checks whether an operation throws std::runtime_error.
+ * @tparam F Type of the callable operation.
+ * @param f Operation expected to throw.
+ * @return true if the expected exception was thrown, false otherwise.
+ */
 template <typename F>
 bool throwsRuntimeError(F&& f) {
     try {
@@ -43,24 +64,43 @@ bool throwsRuntimeError(F&& f) {
     return false;
 }
 
-/** Registra a vida util do recurso, necessaria para o openBatches. */
+/**
+ * @brief Configures the test shelf life for a resource.
+ * @param fx Test fixture containing the store and service.
+ * @param resourceId Identifier of the resource to configure.
+ */
 void prepareShelfLife(Fixture& fx, int resourceId) {
     fx.burger.getShelfLifeTable().setShelfLife(resourceId, SHELF_LIFE_DAYS);
 }
 
+/**
+ * @brief Registers a supplier through the test service.
+ * @param fx Test fixture containing the service.
+ * @param cnpj Supplier registration number.
+ * @return Identifier assigned to the supplier.
+ */
 int addSupplier(Fixture& fx, const string& cnpj = "12.345.678/0001-90") {
     return fx.service.createSupplier("Frigorifico Alfa", cnpj,
                                      "alfa@mail.com", "Entrega em 48h");
 }
 
-/** Cria o recurso e ja registra sua vida util. */
+/**
+ * @brief Creates a resource and configures its shelf life.
+ * @param fx Test fixture containing the store and service.
+ * @param name Resource name.
+ * @return Identifier assigned to the resource.
+ */
 int addResource(Fixture& fx, const string& name) {
     int id = fx.service.createResource(name);
     prepareShelfLife(fx, id);
     return id;
 }
 
-/** Quantidades medidas iguais as declaradas, na ordem do mapa do shipment. */
+/**
+ * @brief Builds measured quantities matching a shipment declaration.
+ * @param shipment Shipment whose declared quantities are copied.
+ * @return Declared quantities in the shipment's resource order.
+ */
 vector<double> exactMeasures(const Shipment* shipment) {
     vector<double> measured;
     for (const auto& entry : shipment->getResources())
@@ -68,7 +108,15 @@ vector<double> exactMeasures(const Shipment* shipment) {
     return measured;
 }
 
-/** Cria um shipment com um recurso, aceita e retorna o id. */
+/**
+ * @brief Creates and accepts a shipment containing one resource.
+ * @param fx Test fixture containing the service.
+ * @param supplierId Supplier responsible for the shipment.
+ * @param resourceId Resource included in the shipment.
+ * @param receipt Shipment receipt date.
+ * @param quantity Declared quantity of the resource.
+ * @return Identifier assigned to the shipment.
+ */
 int addAcceptedShipment(Fixture& fx, int supplierId, int resourceId,
                         const Date& receipt, double quantity) {
     Shipment draft(1, supplierId, receipt);
@@ -82,10 +130,21 @@ int addAcceptedShipment(Fixture& fx, int supplierId, int resourceId,
     return shipmentId;
 }
 
+/**
+ * @brief Returns the number of batches currently stored in the fixture.
+ * @param fx Test fixture containing the store.
+ * @return Number of inventory batches.
+ */
 size_t inventorySize(Fixture& fx) {
     return fx.burger.getInventory().getBatches().size();
 }
 
+/**
+ * @brief Returns the status of a batch at a given inventory position.
+ * @param fx Test fixture containing the store.
+ * @param index Zero-based batch position.
+ * @return Status of the selected batch.
+ */
 BatchStatus statusOf(Fixture& fx, size_t index) {
     return fx.burger.getInventory().getBatches().at(index).getStatus();
 }
@@ -93,14 +152,10 @@ BatchStatus statusOf(Fixture& fx, size_t index) {
 } // namespace
 
 void UnitResourceBatchServiceTests::unit_ResourceBatchService_constructor() {
-    Burger burger;
+    BurgerStore burger;
     ResourceBatchService service(burger);
 
-    // As quatro referencias internas apontam para o Burger recebido
-    assert(&service.resourceRepository == static_cast<IResourceRepository*>(&burger));
-    assert(&service.supplierRepository == static_cast<ISupplierRepository*>(&burger));
-    assert(&service.shipmentRepository == static_cast<IShipmentRepository*>(&burger));
-    assert(&service.inventoryRepository == static_cast<IInventoryRepository*>(&burger));
+    assert(&service.burgerStore == &burger);
 
     // Estado inicial
     assert(service.nextBatchId == 1);
@@ -112,29 +167,8 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_constructor() {
     assert(service.getPriorityBatches().empty());
 }
 
-void UnitResourceBatchServiceTests::unit_ResourceBatchService_constructorRepositories() {
-    Burger resources, suppliers, shipments, inventory;
-    ResourceBatchService service(resources, suppliers, shipments, inventory);
-
-    assert(&service.resourceRepository == static_cast<IResourceRepository*>(&resources));
-    assert(&service.supplierRepository == static_cast<ISupplierRepository*>(&suppliers));
-    assert(&service.shipmentRepository == static_cast<IShipmentRepository*>(&shipments));
-    assert(&service.inventoryRepository == static_cast<IInventoryRepository*>(&inventory));
-    assert(service.nextBatchId == 1);
-
-    // Cada operacao usa o repositorio correto
-    service.createResource("Carne");
-    assert(resources.getResources().size() == 1);
-    assert(suppliers.getResources().empty());
-
-    service.createSupplier("Frigorifico Alfa", "12.345.678/0001-90",
-                           "alfa@mail.com", "Entrega em 48h");
-    assert(suppliers.getSuppliers().size() == 1);
-    assert(resources.getSuppliers().empty());
-}
-
 void UnitResourceBatchServiceTests::unit_ResourceBatchService_destructor() {
-    Burger burger;
+    BurgerStore burger;
     int resourceId;
 
     {
@@ -142,7 +176,7 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_destructor() {
         resourceId = service.createResource("Carne");
     }
 
-    // O servico nao e dono dos repositorios: os dados continuam no Burger
+    // O servico nao e dono dos repositorios: os dados continuam no BurgerStore
     assert(burger.searchResource(resourceId) != nullptr);
     assert(burger.getResources().size() == 1);
 
@@ -530,7 +564,6 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_reevaluateBatchSta
 
 void run_unit_test_ResourceBatchService() {
     UnitResourceBatchServiceTests::unit_ResourceBatchService_constructor();
-    UnitResourceBatchServiceTests::unit_ResourceBatchService_constructorRepositories();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_destructor();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_createResource();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_createSupplier();

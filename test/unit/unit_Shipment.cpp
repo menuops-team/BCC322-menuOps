@@ -1,3 +1,8 @@
+/**
+ * @file unit_Shipment.cpp
+ * @brief Implements the unit tests for Shipment.
+ */
+
 #include "unit_Shipment.h"
 
 #include <cassert>

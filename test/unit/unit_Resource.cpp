@@ -1,3 +1,8 @@
+/**
+ * @file unit_Resource.cpp
+ * @brief Implements the unit tests for Resource.
+ */
+
 #include "unit_Resource.h"
 
 #include <cassert>

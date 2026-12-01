@@ -9,7 +9,8 @@ using namespace std;
 Supplier::Supplier(const Supplier& other)
     : id(other.id), name(other.name), cnpj(other.cnpj), contact(other.contact), deliveryTerms(other.deliveryTerms), active(other.active) {}
 
-Supplier::Supplier(int id, const string& name, const string& cnpj, const string& contact, const string& deliveryTerms) 
+Supplier::Supplier(int id, const std::string& name, const std::string& cnpj,
+    const std::string& contact, const std::string& deliveryTerms)
     : id(id), name(name), cnpj(cnpj), contact(contact), deliveryTerms(deliveryTerms), active(true) {}
  
 Supplier& Supplier::operator=(const Supplier& other) {
@@ -45,6 +46,10 @@ string Supplier::getDeliveryTerms() const {
 }
 
 bool Supplier::isActive() const {
+    return active;
+}
+
+bool Supplier::canReceiveShipments() const {
     return active;
 }
 

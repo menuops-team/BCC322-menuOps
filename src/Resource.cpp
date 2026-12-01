@@ -14,7 +14,7 @@ Resource::Resource(const Resource& other) {
     setName(other.getName()); 
 }
 
-Resource::Resource(int id, const string& name) {
+Resource::Resource(int id, const std::string& name) {
     setId(id);
     setName(name);
 }
@@ -48,3 +48,6 @@ void Resource::setName(const string& name) {
     }
     this->name = name;
 }
+
+bool Resource::hasId(int id) const { return this->id == id; }
+bool Resource::hasName(const string& name) const { return this->name == name; }

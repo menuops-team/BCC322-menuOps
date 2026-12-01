@@ -12,16 +12,45 @@
  */
 class UnitResourceBatchServiceTests {
 public:
+    /**
+     * @brief Tests construction and validation of ResourceBatchService.
+     */
     static void unit_ResourceBatchService_constructor();
-    static void unit_ResourceBatchService_constructorRepositories();
+    /**
+     * @brief Tests destruction of ResourceBatchService.
+     */
     static void unit_ResourceBatchService_destructor();
+    /**
+     * @brief Tests creating Resource through ResourceBatchService.
+     */
     static void unit_ResourceBatchService_createResource();
+    /**
+     * @brief Tests creating Supplier through ResourceBatchService.
+     */
     static void unit_ResourceBatchService_createSupplier();
+    /**
+     * @brief Tests creating ShipmentByDate through ResourceBatchService.
+     */
     static void unit_ResourceBatchService_createShipmentByDate();
+    /**
+     * @brief Tests creating ShipmentByObject through ResourceBatchService.
+     */
     static void unit_ResourceBatchService_createShipmentByObject();
+    /**
+     * @brief Tests shipment inspection and acceptance.
+     */
     static void unit_ResourceBatchService_acceptShipment();
+    /**
+     * @brief Tests opening inventory batches from accepted shipments.
+     */
     static void unit_ResourceBatchService_openBatches();
+    /**
+     * @brief Tests retrieval of PriorityBatches from ResourceBatchService.
+     */
     static void unit_ResourceBatchService_getPriorityBatches();
+    /**
+     * @brief Tests recalculating batch statuses for a reference date.
+     */
     static void unit_ResourceBatchService_reevaluateBatchStatus();
 };
 

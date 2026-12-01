@@ -11,12 +11,8 @@
 #include "Date.h"
 #include "Batch.h"
 #include "IResourceBatchService.h"
-#include "IResourceRepository.h"
-#include "ISupplierRepository.h"
-#include "IShipmentRepository.h"
-#include "IInventoryRepository.h"
 
-class Burger;
+class BurgerStore;
 class Shipment;
 
 /**
@@ -26,10 +22,7 @@ class Shipment;
 class ResourceBatchService : public IResourceBatchService {
     friend class UnitResourceBatchServiceTests;
 private:
-    IResourceRepository& resourceRepository;
-    ISupplierRepository& supplierRepository;
-    IShipmentRepository& shipmentRepository;
-    IInventoryRepository& inventoryRepository;
+    BurgerStore& burgerStore;
     int nextBatchId;
 
 public:
@@ -37,11 +30,7 @@ public:
      * @brief Creates the service bound to a burger domain.
      * @param burger Domain instance to operate on.
      */
-    explicit ResourceBatchService(Burger& burger);
-    ResourceBatchService(IResourceRepository& resources,
-                         ISupplierRepository& suppliers,
-                         IShipmentRepository& shipments,
-                         IInventoryRepository& inventory);
+    explicit ResourceBatchService(BurgerStore& burger);
 
     ResourceBatchService(const ResourceBatchService&) = delete;
     ResourceBatchService& operator=(const ResourceBatchService&) = delete;

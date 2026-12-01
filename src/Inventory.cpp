@@ -7,7 +7,7 @@
 
 using namespace std;
 
-Inventory::Inventory(const vector<Batch>& batches): batches(batches) {}
+Inventory::Inventory(const std::vector<Batch>& batches): batches(batches) {}
 
 Inventory::Inventory(const Inventory& other): batches(other.batches) {}
 

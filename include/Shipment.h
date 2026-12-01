@@ -7,13 +7,15 @@
 #define SHIPMENT_H
 
 #include <map>
+#include <vector>
 #include "Date.h"
+#include "IShipment.h"
 
 /**
  * @class Shipment
  * @brief Represents a delivery with received quantities mapped by resource id.
  */
-class Shipment {
+class Shipment : public IShipment {
     friend class UnitShipmentTests; ///< Lets the unit tests inspect private state.
 private:
     int id;
@@ -49,7 +51,7 @@ public:
     /**
      * @brief Destroys the shipment object.
      */
-    virtual ~Shipment() = default;
+    ~Shipment() override = default;
 
     /**
      * @brief Returns the shipment identifier.
@@ -118,6 +120,22 @@ public:
      * @return Read-only map of resource identifiers to quantities.
      */
     const std::map<int, double>& getResources() const;
+
+    /**
+     * @brief Checks whether the shipment is awaiting inspection and contains resources.
+     * @return true if the shipment can be inspected, false otherwise.
+     */
+    bool canBeAccepted() const override;
+
+    /**
+     * @brief Compares measured quantities with the declared shipment quantities.
+     * @param quantities Measured quantities in ascending resource identifier order.
+     * @return true if every quantity matches within the accepted tolerance, false otherwise.
+     */
+    bool matchesMeasuredQuantities(const std::vector<double>& quantities) const override;
+
+    /** @brief Marks this shipment as accepted after inspection. */
+    void accept() override;
 };
 
 #endif

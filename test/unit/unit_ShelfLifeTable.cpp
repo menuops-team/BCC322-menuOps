@@ -1,3 +1,8 @@
+/**
+ * @file unit_ShelfLifeTable.cpp
+ * @brief Implements the unit tests for ShelfLifeTable.
+ */
+
 #include "unit_ShelfLifeTable.h"
 
 #include <cassert>

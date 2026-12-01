@@ -4,7 +4,7 @@
  */
 
 #include "unit_Date.h"
-#include "unit_Burger.h"
+#include "unit_BurgerStore.h"
 #include "unit_Batch.h"
 #include "unit_Inventory.h"
 #include "unit_Resource.h"
@@ -19,7 +19,7 @@
  */
 int main() {
     run_unit_test_Date();
-    run_unit_test_Burger();
+    run_unit_test_BurgerStore();
     run_unit_test_Batch();
     run_unit_test_Inventory();
     run_unit_test_Resource();

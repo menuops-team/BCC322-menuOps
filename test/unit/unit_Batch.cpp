@@ -1,3 +1,8 @@
+/**
+ * @file unit_Batch.cpp
+ * @brief Implements the unit tests for Batch.
+ */
+
 #include "unit_Batch.h"
 
 #include <cassert>
@@ -8,10 +13,16 @@
 #include "Batch.h"
 
 namespace {
+/** @brief Creates a batch with valid sample data for the unit tests. */
 Batch makeBatch() {
     return Batch(1, 2, 3, 4.5, 6.75, Date(15, 6, 2030), BatchStatus::AVAILABLE);
 }
 
+/**
+ * @brief Asserts that an operation throws std::invalid_argument.
+ * @tparam Function Type of the callable operation.
+ * @param operation Operation expected to throw.
+ */
 template <typename Function>
 void assertInvalidArgument(Function operation) {
     bool thrown = false;

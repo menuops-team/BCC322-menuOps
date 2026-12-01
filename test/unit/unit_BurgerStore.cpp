@@ -1,15 +1,20 @@
-#include "unit_Burger.h"
+/**
+ * @file unit_BurgerStore.cpp
+ * @brief Implements the unit tests for BurgerStore.
+ */
+
+#include "unit_BurgerStore.h"
 
 #include <cassert>
 #include <utility>
 
-#include "Burger.h"
+#include "BurgerStore.h"
 #include "Date.h"
 #include "Resource.h"
 #include "Shipment.h"
 #include "Supplier.h"
 
-void UnitBurgerTests::populateCollections(Burger& burger) {
+void UnitBurgerStoreTests::populateCollections(BurgerStore& burger) {
     burger.resourceList.push_back(new Resource(1, "Tomato"));
     burger.resourceList.push_back(new Resource(2, "Lettuce"));
     burger.supplierList.push_back(new Supplier(1, "Supplier A", "111", "Contact A", "Terms A"));
@@ -18,29 +23,29 @@ void UnitBurgerTests::populateCollections(Burger& burger) {
     burger.shipmentList.push_back(new Shipment(2, 2, Date(2, 1, 2030)));
 }
 
-void UnitBurgerTests::unit_Burger_constructor() {
-    const Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_constructor() {
+    const BurgerStore burger;
     assert(burger.resourceList.empty());
     assert(burger.supplierList.empty());
     assert(burger.shipmentList.empty());
     assert(burger.generalInventory.isEmpty());
 }
 
-void UnitBurgerTests::unit_Burger_destructor() {
-    Burger* burger = new Burger;
+void UnitBurgerStoreTests::unit_BurgerStore_destructor() {
+    BurgerStore* burger = new BurgerStore;
     burger->resourceList.push_back(new Resource(1, "Tomato"));
     burger->supplierList.push_back(new Supplier(1, "Supplier", "123", "Contact", "Terms"));
     burger->shipmentList.push_back(new Shipment(1, 1, Date(1, 1, 2030)));
     delete burger;
 }
 
-void UnitBurgerTests::unit_Burger_copyConstructor() {
-    Burger original;
+void UnitBurgerStoreTests::unit_BurgerStore_copyConstructor() {
+    BurgerStore original;
     original.resourceList.push_back(new Resource(1, "Tomato"));
     original.supplierList.push_back(new Supplier(2, "Supplier", "123", "Contact", "Terms"));
     original.shipmentList.push_back(new Shipment(3, 2, Date(1, 1, 2030)));
 
-    const Burger copied(original);
+    const BurgerStore copied(original);
     assert(copied.resourceList.size() == 1);
     assert(copied.supplierList.size() == 1);
     assert(copied.shipmentList.size() == 1);
@@ -49,14 +54,14 @@ void UnitBurgerTests::unit_Burger_copyConstructor() {
     assert(copied.shipmentList[0] != original.shipmentList[0]);
 }
 
-void UnitBurgerTests::unit_Burger_copyAssignment() {
-    Burger source;
+void UnitBurgerStoreTests::unit_BurgerStore_copyAssignment() {
+    BurgerStore source;
     source.resourceList.push_back(new Resource(1, "Tomato"));
     source.supplierList.push_back(new Supplier(2, "Supplier", "123", "Contact", "Terms"));
     source.shipmentList.push_back(new Shipment(3, 2, Date(1, 1, 2030)));
-    Burger assigned;
+    BurgerStore assigned;
 
-    Burger& result = (assigned = source);
+    BurgerStore& result = (assigned = source);
     assert(&result == &assigned);
     assert(assigned.resourceList.size() == 1);
     assert(assigned.supplierList.size() == 1);
@@ -66,8 +71,8 @@ void UnitBurgerTests::unit_Burger_copyAssignment() {
     assert(assigned.shipmentList[0] != source.shipmentList[0]);
 }
 
-void UnitBurgerTests::unit_Burger_moveConstructor() {
-    Burger source;
+void UnitBurgerStoreTests::unit_BurgerStore_moveConstructor() {
+    BurgerStore source;
     Resource* resource = new Resource(1, "Tomato");
     Supplier* supplier = new Supplier(2, "Supplier", "123", "Contact", "Terms");
     Shipment* shipment = new Shipment(3, 2, Date(1, 1, 2030));
@@ -75,7 +80,7 @@ void UnitBurgerTests::unit_Burger_moveConstructor() {
     source.supplierList.push_back(supplier);
     source.shipmentList.push_back(shipment);
 
-    Burger moved(std::move(source));
+    BurgerStore moved(std::move(source));
     assert(moved.resourceList.size() == 1);
     assert(moved.supplierList.size() == 1);
     assert(moved.shipmentList.size() == 1);
@@ -87,17 +92,17 @@ void UnitBurgerTests::unit_Burger_moveConstructor() {
     assert(source.shipmentList.empty());
 }
 
-void UnitBurgerTests::unit_Burger_moveAssignment() {
-    Burger source;
+void UnitBurgerStoreTests::unit_BurgerStore_moveAssignment() {
+    BurgerStore source;
     Resource* resource = new Resource(1, "Tomato");
     Supplier* supplier = new Supplier(2, "Supplier", "123", "Contact", "Terms");
     Shipment* shipment = new Shipment(3, 2, Date(1, 1, 2030));
     source.resourceList.push_back(resource);
     source.supplierList.push_back(supplier);
     source.shipmentList.push_back(shipment);
-    Burger assigned;
+    BurgerStore assigned;
 
-    Burger& result = (assigned = std::move(source));
+    BurgerStore& result = (assigned = std::move(source));
     assert(&result == &assigned);
     assert(assigned.resourceList.size() == 1);
     assert(assigned.supplierList.size() == 1);
@@ -110,8 +115,8 @@ void UnitBurgerTests::unit_Burger_moveAssignment() {
     assert(source.shipmentList.empty());
 }
 
-void UnitBurgerTests::unit_Burger_addResource() {
-    Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_addResource() {
+    BurgerStore burger;
     Resource* resource = new Resource(1, "Tomato");
     burger.addResource(resource);
     assert(burger.resourceList.size() == 1);
@@ -120,8 +125,8 @@ void UnitBurgerTests::unit_Burger_addResource() {
     assert(burger.resourceList.size() == 1);
 }
 
-void UnitBurgerTests::unit_Burger_addSupplier() {
-    Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_addSupplier() {
+    BurgerStore burger;
     Supplier* supplier = new Supplier(1, "Supplier", "123", "Contact", "Terms");
     burger.addSupplier(supplier);
     assert(burger.supplierList.size() == 1);
@@ -130,8 +135,8 @@ void UnitBurgerTests::unit_Burger_addSupplier() {
     assert(burger.supplierList.size() == 1);
 }
 
-void UnitBurgerTests::unit_Burger_addShipment() {
-    Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_addShipment() {
+    BurgerStore burger;
     Shipment* shipment = new Shipment(1, 1, Date(1, 1, 2030));
     burger.addShipment(shipment);
     assert(burger.shipmentList.size() == 1);
@@ -140,32 +145,32 @@ void UnitBurgerTests::unit_Burger_addShipment() {
     assert(burger.shipmentList.size() == 1);
 }
 
-void UnitBurgerTests::unit_Burger_searchResource() {
-    Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_searchResource() {
+    BurgerStore burger;
     Resource* resource = new Resource(7, "Tomato");
     burger.resourceList.push_back(resource);
     assert(burger.searchResource(7) == resource);
     assert(burger.searchResource(8) == nullptr);
 }
 
-void UnitBurgerTests::unit_Burger_searchSupplier() {
-    Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_searchSupplier() {
+    BurgerStore burger;
     Supplier* supplier = new Supplier(7, "Supplier", "123", "Contact", "Terms");
     burger.supplierList.push_back(supplier);
     assert(burger.searchSupplier(7) == supplier);
     assert(burger.searchSupplier(8) == nullptr);
 }
 
-void UnitBurgerTests::unit_Burger_searchShipment() {
-    Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_searchShipment() {
+    BurgerStore burger;
     Shipment* shipment = new Shipment(7, 1, Date(1, 1, 2030));
     burger.shipmentList.push_back(shipment);
     assert(burger.searchShipment(7) == shipment);
     assert(burger.searchShipment(8) == nullptr);
 }
 
-void UnitBurgerTests::unit_Burger_getResources() {
-    Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_getResources() {
+    BurgerStore burger;
     Resource* resource = new Resource(1, "Tomato");
     burger.resourceList.push_back(resource);
     const std::vector<Resource*>& resources = burger.getResources();
@@ -174,8 +179,8 @@ void UnitBurgerTests::unit_Burger_getResources() {
     assert(resources[0] == resource);
 }
 
-void UnitBurgerTests::unit_Burger_getSuppliers() {
-    Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_getSuppliers() {
+    BurgerStore burger;
     Supplier* supplier = new Supplier(1, "Supplier", "123", "Contact", "Terms");
     burger.supplierList.push_back(supplier);
     const std::vector<Supplier*>& suppliers = burger.getSuppliers();
@@ -184,8 +189,8 @@ void UnitBurgerTests::unit_Burger_getSuppliers() {
     assert(suppliers[0] == supplier);
 }
 
-void UnitBurgerTests::unit_Burger_getShipments() {
-    Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_getShipments() {
+    BurgerStore burger;
     Shipment* shipment = new Shipment(1, 1, Date(1, 1, 2030));
     burger.shipmentList.push_back(shipment);
     const std::vector<Shipment*>& shipments = burger.getShipments();
@@ -194,54 +199,54 @@ void UnitBurgerTests::unit_Burger_getShipments() {
     assert(shipments[0] == shipment);
 }
 
-void UnitBurgerTests::unit_Burger_getInventory() {
-    Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_getInventory() {
+    BurgerStore burger;
     populateCollections(burger);
     Inventory& inventory = burger.getInventory();
     assert(&inventory == &burger.generalInventory);
 }
 
-void UnitBurgerTests::unit_Burger_getInventoryConst() {
-    Burger setup;
+void UnitBurgerStoreTests::unit_BurgerStore_getInventoryConst() {
+    BurgerStore setup;
     populateCollections(setup);
-    const Burger& burger = setup;
+    const BurgerStore& burger = setup;
     const Inventory& inventory = burger.getInventory();
     assert(&inventory == &setup.generalInventory);
 }
 
-void UnitBurgerTests::unit_Burger_getShelfLifeTable() {
-    Burger burger;
+void UnitBurgerStoreTests::unit_BurgerStore_getShelfLifeTable() {
+    BurgerStore burger;
     populateCollections(burger);
     ShelfLifeTable& table = burger.getShelfLifeTable();
     assert(&table == &burger.shelfLifeTable);
 }
 
-void UnitBurgerTests::unit_Burger_getShelfLifeTableConst() {
-    Burger setup;
+void UnitBurgerStoreTests::unit_BurgerStore_getShelfLifeTableConst() {
+    BurgerStore setup;
     populateCollections(setup);
-    const Burger& burger = setup;
+    const BurgerStore& burger = setup;
     const ShelfLifeTable& table = burger.getShelfLifeTable();
     assert(&table == &setup.shelfLifeTable);
 }
 
-void run_unit_test_Burger() {
-    UnitBurgerTests::unit_Burger_constructor();
-    UnitBurgerTests::unit_Burger_destructor();
-    UnitBurgerTests::unit_Burger_copyConstructor();
-    UnitBurgerTests::unit_Burger_copyAssignment();
-    UnitBurgerTests::unit_Burger_moveConstructor();
-    UnitBurgerTests::unit_Burger_moveAssignment();
-    UnitBurgerTests::unit_Burger_addResource();
-    UnitBurgerTests::unit_Burger_addSupplier();
-    UnitBurgerTests::unit_Burger_addShipment();
-    UnitBurgerTests::unit_Burger_searchResource();
-    UnitBurgerTests::unit_Burger_searchSupplier();
-    UnitBurgerTests::unit_Burger_searchShipment();
-    UnitBurgerTests::unit_Burger_getResources();
-    UnitBurgerTests::unit_Burger_getSuppliers();
-    UnitBurgerTests::unit_Burger_getShipments();
-    UnitBurgerTests::unit_Burger_getInventory();
-    UnitBurgerTests::unit_Burger_getInventoryConst();
-    UnitBurgerTests::unit_Burger_getShelfLifeTable();
-    UnitBurgerTests::unit_Burger_getShelfLifeTableConst();
+void run_unit_test_BurgerStore() {
+    UnitBurgerStoreTests::unit_BurgerStore_constructor();
+    UnitBurgerStoreTests::unit_BurgerStore_destructor();
+    UnitBurgerStoreTests::unit_BurgerStore_copyConstructor();
+    UnitBurgerStoreTests::unit_BurgerStore_copyAssignment();
+    UnitBurgerStoreTests::unit_BurgerStore_moveConstructor();
+    UnitBurgerStoreTests::unit_BurgerStore_moveAssignment();
+    UnitBurgerStoreTests::unit_BurgerStore_addResource();
+    UnitBurgerStoreTests::unit_BurgerStore_addSupplier();
+    UnitBurgerStoreTests::unit_BurgerStore_addShipment();
+    UnitBurgerStoreTests::unit_BurgerStore_searchResource();
+    UnitBurgerStoreTests::unit_BurgerStore_searchSupplier();
+    UnitBurgerStoreTests::unit_BurgerStore_searchShipment();
+    UnitBurgerStoreTests::unit_BurgerStore_getResources();
+    UnitBurgerStoreTests::unit_BurgerStore_getSuppliers();
+    UnitBurgerStoreTests::unit_BurgerStore_getShipments();
+    UnitBurgerStoreTests::unit_BurgerStore_getInventory();
+    UnitBurgerStoreTests::unit_BurgerStore_getInventoryConst();
+    UnitBurgerStoreTests::unit_BurgerStore_getShelfLifeTable();
+    UnitBurgerStoreTests::unit_BurgerStore_getShelfLifeTableConst();
 }

@@ -7,12 +7,13 @@
 #define RESOURCE_H
 
 #include <string>
+#include "IResource.h"
 
 /**
  * @class Resource
  * @brief Represents a resource type managed by the application.
  */
-class Resource {
+class Resource : public IResource {
     friend class UnitResourceTests; ///< Lets the unit tests inspect private state.
 private:
     int id;
@@ -44,7 +45,7 @@ public:
     /**
      * @brief Destroys the resource object.
      */
-    virtual ~Resource();
+    ~Resource() override;
 
     /**
      * @brief Returns the resource identifier.
@@ -71,6 +72,19 @@ public:
      * @throws std::invalid_argument If name is empty or whitespace only.
      */
     void setName(const std::string& name);
+    /**
+     * @brief Verifies whether this resource has the specified identifier.
+     * @param id Identifier to compare.
+     * @return true if the identifiers match, false otherwise.
+     */
+    bool hasId(int id) const override;
+
+    /**
+     * @brief Verifies whether this resource has the specified name.
+     * @param name Name to compare.
+     * @return true if the names match, false otherwise.
+     */
+    bool hasName(const std::string& name) const override;
 };
 
 #endif

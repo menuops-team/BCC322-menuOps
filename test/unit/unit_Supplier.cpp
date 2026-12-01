@@ -1,3 +1,8 @@
+/**
+ * @file unit_Supplier.cpp
+ * @brief Implements the unit tests for Supplier.
+ */
+
 #include "unit_Supplier.h"
 
 #include <cassert>

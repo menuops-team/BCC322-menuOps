@@ -1,15 +1,28 @@
 #ifndef SHIPMENT_DRAFT_H
 #define SHIPMENT_DRAFT_H
 
+/**
+ * @file ShipmentDraft.h
+ * @brief Declares the input data used to create a shipment.
+ */
+
 #include <map>
 #include "Date.h"
 
-/** Input data for registering a shipment. This is not a domain entity. */
+/**
+ * @struct ShipmentDraft
+ * @brief Input data for registering a shipment; it is not a domain entity.
+ */
 struct ShipmentDraft {
-    int supplierId;
-    Date receiptDate;
-    std::map<int, double> resources;
+    int supplierId; ///< Identifier of the supplier for this shipment.
+    Date receiptDate; ///< Date when the shipment was received.
+    std::map<int, double> resources; ///< Quantities keyed by resource identifier.
 
+    /**
+     * @brief Creates a shipment draft with its supplier and receipt date.
+     * @param supplierId Identifier of the supplier.
+     * @param receiptDate Date the shipment was received.
+     */
     ShipmentDraft(int supplierId, const Date& receiptDate) : supplierId(supplierId), receiptDate(receiptDate) {}
 };
 

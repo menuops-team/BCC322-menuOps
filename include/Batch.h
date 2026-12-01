@@ -8,12 +8,13 @@
 
 #include "Date.h"
 #include "BatchStatus.h"
+#include "IBatch.h"
 
 /**
  * @class Batch
  * @brief Represents a single inventory batch associated with a resource and shipment.
  */
-class Batch {
+class Batch : public IBatch {
     friend class UnitBatchTests;
 private:
     int id;
@@ -57,7 +58,7 @@ public:
     /**
      * @brief Destroys the batch.
      */
-    virtual ~Batch();
+    ~Batch() override;
 
     /**
      * @brief Returns the batch identifier.
@@ -100,6 +101,12 @@ public:
      * @return Current status of the batch.
      */
     BatchStatus getStatus() const;
+
+    /**
+     * @brief Checks whether the batch is available for consumption.
+     * @return true when the batch is available or near expiration and has quantity remaining.
+     */
+    bool isUsable() const override;
 
     /**
      * @brief Sets the batch identifier.

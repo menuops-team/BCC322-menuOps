@@ -1,3 +1,8 @@
+/**
+ * @file unit_Inventory.cpp
+ * @brief Implements the unit tests for Inventory.
+ */
+
 #include "unit_Inventory.h"
 
 #include <cassert>

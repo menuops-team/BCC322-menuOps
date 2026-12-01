@@ -4,7 +4,7 @@
  */
 
 #include "ResourceBatchService.h"
-#include "Burger.h"
+#include "BurgerStore.h"
 #include "Resource.h"
 #include "Supplier.h"
 #include "Shipment.h"
@@ -17,7 +17,13 @@
 
 namespace {
 
-// Civil calendar <-> day count conversion (proleptic Gregorian).
+/**
+ * @brief Converts a Gregorian calendar date to a day count from the Unix epoch.
+ * @param y Calendar year.
+ * @param m Month number in the range 1 through 12.
+ * @param d Day number in the month.
+ * @return Number of days from 1970-01-01 to the given date.
+ */
 long daysFromCivil(int y, int m, int d) {
     y -= m <= 2;
     const long era = (y >= 0 ? y : y - 399) / 400;
@@ -27,6 +33,11 @@ long daysFromCivil(int y, int m, int d) {
     return era * 146097 + doe - 719468;
 }
 
+/**
+ * @brief Converts a day count from the Unix epoch to a Gregorian date.
+ * @param z Number of days from 1970-01-01.
+ * @return Date represented by the day count.
+ */
 Date civilFromDays(long z) {
     z += 719468;
     const long era = (z >= 0 ? z : z - 146096) / 146097;
@@ -41,26 +52,39 @@ Date civilFromDays(long z) {
     return Date(d, m, static_cast<int>(y));
 }
 
+/**
+ * @brief Returns a date shifted by a number of calendar days.
+ * @param date Starting date.
+ * @param days Number of days to add; negative values subtract days.
+ * @return Shifted date.
+ */
 Date addDays(const Date& date, int days) {
     return civilFromDays(daysFromCivil(date.getYear(), date.getMonth(), date.getDay()) + days);
 }
 
-// A batch is "near expiration" when it expires within this many days (counting from today).
+/** @brief Number of days within which a usable batch is considered near expiration. */
 const int NEAR_EXPIRATION_DAYS = 3;
 
-// Resource no longer stores a price and Shipment only carries quantities, so there is
-// no purchase price to copy into a new batch yet.
+/** @brief Placeholder purchase price while shipments do not provide batch prices. */
 const double UNKNOWN_PURCHASE_PRICE = 0.0;
 
-// Largest difference (same unit as the quantity) still treated as "the same weight".
-const double QUANTITY_TOLERANCE = 1e-6;
-
-// Number of days from `from` to `to` (negative if `to` is before `from`).
+/**
+ * @brief Calculates the signed number of days between two dates.
+ * @param from Start date.
+ * @param to End date.
+ * @return Positive if @p to is later, negative if it is earlier, or zero if equal.
+ */
 long daysBetween(const Date& from, const Date& to) {
     return daysFromCivil(to.getYear(), to.getMonth(), to.getDay()) -
            daysFromCivil(from.getYear(), from.getMonth(), from.getDay());
 }
 
+/**
+ * @brief Calculates the next identifier after the largest identifier in a collection.
+ * @tparam T Type of the pointed-to entities.
+ * @param list Collection of entity pointers.
+ * @return One greater than the maximum existing identifier, or 1 for an empty list.
+ */
 template <typename T>
 int nextId(const std::vector<T*>& list) {
     int maxId = 0;
@@ -73,12 +97,21 @@ int nextId(const std::vector<T*>& list) {
     return maxId + 1;
 }
 
-// A batch can still be consumed (not expired, not depleted).
+/**
+ * @brief Checks whether a batch is eligible for consumption.
+ * @param b Batch to inspect.
+ * @return true if the batch is usable; otherwise false.
+ */
 bool isUsable(const Batch& b) {
-    return (b.getStatus() == BatchStatus::AVAILABLE || b.getStatus() == BatchStatus::NEAR_EXPIRATION) && b.getQuantity() > 0.0;
+    return b.isUsable();
 }
 
-// FEFO: first expired, first out. Ties are broken by id (oldest batch first).
+/**
+ * @brief Orders batches by first-expiring-first-out priority.
+ * @param a First batch to compare.
+ * @param b Second batch to compare.
+ * @return true if @p a should precede @p b, using the identifier to break date ties.
+ */
 bool consumeBefore(const Batch& a, const Batch& b) {
     if (a.getExpirationDate() < b.getExpirationDate()) return true;
     if (b.getExpirationDate() < a.getExpirationDate()) return false;
@@ -89,27 +122,17 @@ bool consumeBefore(const Batch& a, const Batch& b) {
 
 ResourceBatchService::~ResourceBatchService() {}
 
-ResourceBatchService::ResourceBatchService(Burger& burger)
-    : ResourceBatchService(static_cast<IResourceRepository&>(burger),
-                           static_cast<ISupplierRepository&>(burger),
-                           static_cast<IShipmentRepository&>(burger),
-                           static_cast<IInventoryRepository&>(burger)) {}
+ResourceBatchService::ResourceBatchService(BurgerStore& burger)
+    : burgerStore(burger), nextBatchId(1) {}
 
-ResourceBatchService::ResourceBatchService(IResourceRepository& resources,
-                                           ISupplierRepository& suppliers,
-                                           IShipmentRepository& shipments,
-                                           IInventoryRepository& inventory)
-    : resourceRepository(resources), supplierRepository(suppliers),
-      shipmentRepository(shipments), inventoryRepository(inventory), nextBatchId(1) {}
-
-// Returns the new id. Throws std::runtime_error if the name is empty/blank or already exists.
+/** @details Rejects blank or duplicate names before adding a resource to the store. */
 int ResourceBatchService::createResource(const std::string& name) {
     if (name.find_first_not_of(" \t\n\r\f\v") == std::string::npos) {
         throw std::runtime_error("Invalid resource data.");
     }
 
     // Rejects a duplicated name.
-    const std::vector<Resource*>& resources = resourceRepository.getResources();
+    const std::vector<Resource*>& resources = burgerStore.getResources();
     std::vector<Resource*>::const_iterator it;
     for (it = resources.begin(); it != resources.end(); ++it) {
         if ((*it)->getName() == name) {
@@ -118,11 +141,11 @@ int ResourceBatchService::createResource(const std::string& name) {
     }
 
     const int id = nextId(resources);
-    resourceRepository.addResource(new Resource(id, name));
+    burgerStore.addResource(new Resource(id, name));
     return id;
 }
 
-// Returns the new id. Throws std::runtime_error if the data is invalid or the CNPJ is already registered.
+/** @details Rejects missing required data and duplicate CNPJs before storing the supplier. */
 int ResourceBatchService::createSupplier(const std::string& name, const std::string& cnpj,
                                          const std::string& contact,
                                          const std::string& deliveryTerms) {
@@ -130,7 +153,7 @@ int ResourceBatchService::createSupplier(const std::string& name, const std::str
         throw std::runtime_error("Invalid supplier data.");
     }
 
-    const std::vector<Supplier*>& suppliers = supplierRepository.getSuppliers();
+    const std::vector<Supplier*>& suppliers = burgerStore.getSuppliers();
     std::vector<Supplier*>::const_iterator it;
     for (it = suppliers.begin(); it != suppliers.end(); ++it) {
         if ((*it)->getCnpj() == cnpj) {
@@ -141,37 +164,36 @@ int ResourceBatchService::createSupplier(const std::string& name, const std::str
     const int id = nextId(suppliers);
     Supplier* supplier = new Supplier(id, name, cnpj, contact, deliveryTerms);
     supplier->setActive(true);
-    supplierRepository.addSupplier(supplier);
+    burgerStore.addSupplier(supplier);
     return id;
 }
 
-// Returns the new id. Throws std::runtime_error if the supplier does not exist/is inactive or the date is invalid.
+/** @details The supplier must exist and be active, and the receipt date must be valid. */
 int ResourceBatchService::createShipment(int supplierId, const Date& receiptDate) {
-    const Supplier* supplier = supplierRepository.searchSupplier(supplierId);
+    const Supplier* supplier = burgerStore.searchSupplier(supplierId);
     if (supplier == nullptr) 
         throw std::runtime_error("Supplier not found.");
-    if (!supplier->isActive()) 
+    if (!supplier->canReceiveShipments())
         throw std::runtime_error("Supplier is inactive.");
     if (!receiptDate.isValid()) 
         throw std::runtime_error("Invalid receipt date.");
 
-    const int id = nextId(shipmentRepository.getShipments());
+    const int id = nextId(burgerStore.getShipments());
     Shipment* shipment = new Shipment(id, supplierId, receiptDate);
     shipment->setAccepted(false);
-    shipmentRepository.addShipment(shipment);
+    burgerStore.addShipment(shipment);
     return id;
 }
 
-// Registers a shipment built by the caller (resources already added to it).
-// The service assigns the id (the one inside `shipment` is ignored) and keeps its own copy.
-// Returns the new id. Throws std::runtime_error if the supplier does not exist/is inactive,
-// the date is invalid, or any item refers to an unknown resource or has a non-positive quantity.
-// Nothing is stored when it throws.
+/**
+ * @details Validates the supplier, date, resource identifiers and quantities before storage.
+ *          The service stores a copy and assigns it a new identifier; failures store nothing.
+ */
 int ResourceBatchService::createShipment(const Shipment& shipment) {
-    const Supplier* supplier = supplierRepository.searchSupplier(shipment.getSupplierId());
+    const Supplier* supplier = burgerStore.searchSupplier(shipment.getSupplierId());
     if (supplier == nullptr) 
         throw std::runtime_error("Supplier not found.");
-    if (!supplier->isActive()) 
+    if (!supplier->canReceiveShipments())
         throw std::runtime_error("Supplier is inactive.");
     if (!shipment.getReceiptDate().isValid()) 
         throw std::runtime_error("Invalid receipt date.");
@@ -179,7 +201,7 @@ int ResourceBatchService::createShipment(const Shipment& shipment) {
     const std::map<int, double>& items = shipment.getResources();
     std::map<int, double>::const_iterator it;
     for (it = items.begin(); it != items.end(); ++it) {
-        if (resourceRepository.searchResource(it->first) == nullptr) {
+        if (burgerStore.searchResource(it->first) == nullptr) {
             throw std::runtime_error("Resource not found.");
         }
         if (it->second <= 0.0) {
@@ -188,46 +210,36 @@ int ResourceBatchService::createShipment(const Shipment& shipment) {
     }
 
     Shipment* copy = new Shipment(shipment);
-    const int id = nextId(shipmentRepository.getShipments());
+    const int id = nextId(burgerStore.getShipments());
     copy->setId(id);
-    shipmentRepository.addShipment(copy);
+    burgerStore.addShipment(copy);
     return id;
 }
 
-// Inspection of a received shipment: every measured quantity must match the declared one.
+/** @details Acceptance occurs only when the shipment is pending and every measured quantity matches. */
 bool ResourceBatchService::acceptShipment(int shipmentId,
                                           const std::vector<double>& measuredQuantities) {
-    Shipment* shipment = shipmentRepository.searchShipment(shipmentId);
-    if (shipment == nullptr || shipment->isAccepted()) return false;
-
-    // The map is ordered by resource id, so measuredQuantities follows that same order.
-    const std::map<int, double>& declared = shipment->getResources();
-    if (declared.empty() || declared.size() != measuredQuantities.size()) return false;
-
-    std::map<int, double>::const_iterator dit = declared.begin();
-    std::vector<double>::const_iterator mit = measuredQuantities.begin();
-    for (; dit != declared.end() && mit != measuredQuantities.end(); ++dit, ++mit) {
-        if (std::fabs(dit->second - *mit) > QUANTITY_TOLERANCE) return false;
-    }
-
-    shipment->setAccepted(true);
+    Shipment* shipment = burgerStore.searchShipment(shipmentId);
+    if (shipment == nullptr || !shipment->canBeAccepted()) return false;
+    if (!shipment->matchesMeasuredQuantities(measuredQuantities)) return false;
+    shipment->accept();
     return true;
 }
 
-// Opens one batch per shipment item: expiration = receipt date + shelf life of the resource.
-// All-or-nothing: if any item is invalid, nothing is created and an empty vector is returned.
-// The shipment must have passed the inspection (acceptShipment), otherwise std::runtime_error is
-// thrown. It can only be opened once.
+/**
+ * @details Expiration is calculated from the receipt date and each resource's shelf life.
+ *          All items are validated before any batch is stored, so creation is all-or-nothing.
+ */
 std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
     std::vector<int> ids;
 
-    Shipment* shipment = shipmentRepository.searchShipment(shipmentId);
+    Shipment* shipment = burgerStore.searchShipment(shipmentId);
     if (shipment == nullptr) return ids;
     if (!shipment->isAccepted()) {
         throw std::runtime_error("Shipment has not been accepted.");
     }
 
-    const std::vector<Batch>& existing = inventoryRepository.getInventory().getBatches();
+    const std::vector<Batch>& existing = burgerStore.getInventory().getBatches();
     std::vector<Batch>::const_iterator bit;
     for (bit = existing.begin(); bit != existing.end(); ++bit) {
         if (bit->getShipmentId() == shipmentId) return ids;
@@ -237,12 +249,12 @@ std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
     if (items.empty()) return ids;
 
     const Date receipt = shipment->getReceiptDate();
-    const ShelfLifeTable& table = inventoryRepository.getShelfLifeTable();
+    const ShelfLifeTable& table = burgerStore.getShelfLifeTable();
 
     // validates everything before changing any state.
     std::map<int, double>::const_iterator it;
     for (it = items.begin(); it != items.end(); ++it) {
-        const Resource* resource = resourceRepository.searchResource(it->first);
+        const Resource* resource = burgerStore.searchResource(it->first);
         if (resource == nullptr) return ids;
         if (it->second <= 0.0) return ids;
         if (!table.containsResource(it->first) || table.getShelfLife(it->first) <= 0) return ids;
@@ -259,7 +271,7 @@ std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
                                 BatchStatus::AVAILABLE));
     }
 
-    Inventory& inventory = inventoryRepository.getInventory();
+    Inventory& inventory = burgerStore.getInventory();
     std::vector<Batch>::const_iterator cit;
     for (cit = created.begin(); cit != created.end(); ++cit) {
         inventory.addBatch(*cit);
@@ -270,15 +282,11 @@ std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
     return ids;
 }
 
-// Recomputes the status of every batch for the given date:
-//   no quantity left                       -> DEPLETED
-//   expiration date before `today`          -> EXPIRED (a batch is still valid on its expiration date)
-//   expires within NEAR_EXPIRATION_DAYS     -> NEAR_EXPIRATION
-//   otherwise                               -> AVAILABLE
+/** @details Empty batches are depleted; expired, near-expiration and available statuses are recalculated. */
 void ResourceBatchService::reevaluateBatchStatus(const Date& today) {
     if (!today.isValid()) return;
 
-    std::vector<Batch>& batches = inventoryRepository.getInventory().getBatches();
+    std::vector<Batch>& batches = burgerStore.getInventory().getBatches();
     std::vector<Batch>::iterator it;
     for (it = batches.begin(); it != batches.end(); ++it) {
         const long daysLeft = daysBetween(today, it->getExpirationDate());
@@ -295,9 +303,9 @@ void ResourceBatchService::reevaluateBatchStatus(const Date& today) {
     }
 }
 
-// Batches that can still be used, ordered by expiration date (FEFO).
+/** @details Sorts usable batches by expiration date, then by identifier to break ties. */
 std::vector<Batch> ResourceBatchService::getPriorityBatches() const {
-    const std::vector<Batch>& all = inventoryRepository.getInventory().getBatches();
+    const std::vector<Batch>& all = burgerStore.getInventory().getBatches();
 
     std::vector<Batch> result;
     std::back_insert_iterator<std::vector<Batch> > out(result);

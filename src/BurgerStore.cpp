@@ -1,9 +1,9 @@
 /**
- * @file Burger.cpp
+ * @file BurgerStore.cpp
  * @brief Implements the aggregate domain model for resources, suppliers, and shipments.
  */
 
-#include "Burger.h"
+#include "BurgerStore.h"
 #include "Resource.h"
 #include "Supplier.h"
 #include "Shipment.h"
@@ -11,7 +11,13 @@
 using namespace std;
 
 namespace{
-    
+
+/**
+ * @brief Adds a non-null object to an owning pointer collection.
+ * @tparam T Type of the stored object.
+ * @param container Collection that receives the object.
+ * @param object Object to append; null pointers are ignored.
+ */
 template <typename T>
 void addObject(vector<T*>& container, T* object) {
     if (object != nullptr) {
@@ -19,6 +25,13 @@ void addObject(vector<T*>& container, T* object) {
     }
 }
 
+/**
+ * @brief Finds an object in a pointer collection by its identifier.
+ * @tparam T Type of the stored object.
+ * @param container Collection to search.
+ * @param id Identifier to find.
+ * @return Matching object pointer, or nullptr if no object matches.
+ */
 template <typename T>
 T* searchObject(const vector<T*>& container, int id) {
     typename vector<T*>::const_iterator it;
@@ -34,9 +47,9 @@ T* searchObject(const vector<T*>& container, int id) {
 
 }
 
-Burger::Burger() : generalInventory(vector<Batch>()) {}
+BurgerStore::BurgerStore() = default;
 
-Burger::~Burger() {
+BurgerStore::~BurgerStore() {
     vector<Resource*>::iterator resourceIt;
     for (resourceIt = resourceList.begin(); resourceIt != resourceList.end(); ++resourceIt) {
         delete *resourceIt;
@@ -53,7 +66,7 @@ Burger::~Burger() {
     }
 }
 
-Burger::Burger(const Burger& other) : generalInventory(other.generalInventory), shelfLifeTable(other.shelfLifeTable) {
+BurgerStore::BurgerStore(const BurgerStore& other) : generalInventory(other.generalInventory), shelfLifeTable(other.shelfLifeTable) {
 
     try {
         vector<Resource*>::const_iterator resourceIt;
@@ -94,16 +107,16 @@ Burger::Burger(const Burger& other) : generalInventory(other.generalInventory), 
     }
 }
 
-Burger& Burger::operator=(const Burger& other) {
+BurgerStore& BurgerStore::operator=(const BurgerStore& other) {
     if (this != &other) {
-        Burger temp(other);
+        BurgerStore temp(other);
         *this = move(temp);
     }
 
     return *this;
 }
 
-Burger::Burger(Burger&& other)
+BurgerStore::BurgerStore(BurgerStore&& other)
     : resourceList(move(other.resourceList)),
       supplierList(move(other.supplierList)),
       shipmentList(move(other.shipmentList)),
@@ -115,7 +128,7 @@ Burger::Burger(Burger&& other)
     other.shipmentList.clear();
 }
 
-Burger& Burger::operator=(Burger&& other) {
+BurgerStore& BurgerStore::operator=(BurgerStore&& other) {
     if (this != &other) {
         vector<Resource*>::iterator resourceIt;
         for (resourceIt = resourceList.begin(); resourceIt != resourceList.end(); ++resourceIt) {
@@ -149,58 +162,58 @@ Burger& Burger::operator=(Burger&& other) {
 
 //add 
 
-void Burger::addResource(Resource* resource) {
+void BurgerStore::addResource(Resource* resource) {
     addObject(resourceList, resource);
 }
 
-void Burger::addSupplier(Supplier* supplier) {
+void BurgerStore::addSupplier(Supplier* supplier) {
     addObject(supplierList, supplier);
 }
 
-void Burger::addShipment(Shipment* shipment) {
+void BurgerStore::addShipment(Shipment* shipment) {
     addObject(shipmentList, shipment);
 }
 
 
 //Search id
-Resource* Burger::searchResource(int id) const {
+Resource* BurgerStore::searchResource(int id) const {
     return searchObject(resourceList, id);
 }
 
-Supplier* Burger::searchSupplier(int id) const {
+Supplier* BurgerStore::searchSupplier(int id) const {
     return searchObject(supplierList, id);
 }
 
-Shipment* Burger::searchShipment(int id) const {
+Shipment* BurgerStore::searchShipment(int id) const {
     return searchObject(shipmentList, id);
 }
 
 
 //Getters
-const vector<Resource*>& Burger::getResources() const {
+const vector<Resource*>& BurgerStore::getResources() const {
     return resourceList;
 }
 
-const vector<Supplier*>& Burger::getSuppliers() const {
+const vector<Supplier*>& BurgerStore::getSuppliers() const {
     return supplierList;
 }
 
-const vector<Shipment*>& Burger::getShipments() const {
+const vector<Shipment*>& BurgerStore::getShipments() const {
     return shipmentList;
 }
 
-Inventory& Burger::getInventory() {
+Inventory& BurgerStore::getInventory() {
     return generalInventory;
 }
 
-const Inventory& Burger::getInventory() const {
+const Inventory& BurgerStore::getInventory() const {
     return generalInventory;
 }
 
-ShelfLifeTable& Burger::getShelfLifeTable() {
+ShelfLifeTable& BurgerStore::getShelfLifeTable() {
     return shelfLifeTable;
 }
 
-const ShelfLifeTable& Burger::getShelfLifeTable() const {
+const ShelfLifeTable& BurgerStore::getShelfLifeTable() const {
     return shelfLifeTable;
 }

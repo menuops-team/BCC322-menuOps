@@ -1,11 +1,11 @@
 
 /**
- * @file Burger.h
+ * @file BurgerStore.h
  * @brief Declares the main domain root that aggregates resources, suppliers, and shipments.
  */
 
-#ifndef BURGER_H
-#define BURGER_H
+#ifndef BURGERSTORE_H
+#define BURGERSTORE_H
 
 #include <vector>
 #include "ShelfLifeTable.h"
@@ -16,10 +16,14 @@ class Supplier;
 class Shipment;
 
 /**
- * @class Burger
+ * @class BurgerStore
  * @brief Domain root that owns the collections and inventory state of the application.
  */
-class Burger {
+
+class BurgerStore {
+
+    friend class UnitBurgerStoreTests;
+    
     std::vector<Resource*> resourceList;
     std::vector<Supplier*> supplierList;
     std::vector<Shipment*> shipmentList;
@@ -31,38 +35,38 @@ public:
     /**
      * @brief Constructs an empty burger domain.
      */
-    Burger();
+    BurgerStore();
 
     /**
      * @brief Destroys the domain and releases owned objects.
      */
-    ~Burger();
+    ~BurgerStore();
 
     /**
      * @brief Copy constructor.
      * @param other Domain to copy from.
      */
-    Burger(const Burger& other);
+    BurgerStore(const BurgerStore& other);
 
     /**
      * @brief Copies another domain.
      * @param other Domain to copy.
      * @return Reference to this domain.
      */
-    Burger& operator=(const Burger& other);
+    BurgerStore& operator=(const BurgerStore& other);
 
     /**
      * @brief Move constructor.
      * @param other Domain to move from.
      */
-    Burger(Burger&& other);
+    BurgerStore(BurgerStore&& other);
 
     /**
      * @brief Moves another domain into this one.
      * @param other Domain to move.
      * @return Reference to this domain.
      */
-    Burger& operator=(Burger&& other);
+    BurgerStore& operator=(BurgerStore&& other);
 
     /**
      * @brief Adds a resource to the domain.

@@ -7,12 +7,14 @@
 #define SUPPLIER_H
 
 #include <string>
+#include "ISupplier.h"
 
 /**
  * @class Supplier
  * @brief Represents a supplier that can provide resources and shipments.
  */
-class Supplier {
+class Supplier : public ISupplier {
+    friend class UnitSupplierTests; ///< Lets the unit tests inspect private state.
 private:
     int id;
     std::string name;
@@ -51,7 +53,7 @@ public:
     /**
      * @brief Destroys the supplier object.
      */
-    virtual ~Supplier() = default;
+    ~Supplier() override = default;
 
     /**
      * @brief Returns the supplier identifier.
@@ -88,6 +90,12 @@ public:
      * @return true if the supplier is enabled, false otherwise.
      */
     bool isActive() const;
+
+    /**
+     * @brief Checks whether this supplier can receive shipment requests.
+     * @return true if the supplier is active, false otherwise.
+     */
+    bool canReceiveShipments() const override;
 
     /**
      * @brief Sets the supplier identifier.

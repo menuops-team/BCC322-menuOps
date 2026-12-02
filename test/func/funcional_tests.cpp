@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 #include <stdexcept>
-#include "Burger.h"
+#include "BurgerStore.h"
 #include "Resource.h"
 #include "Supplier.h"
 #include "Shipment.h"
@@ -33,7 +33,7 @@ using namespace std;
  * tomato, then the registered resources are blend, bread and tomato, in this order.
  */
 void testP1_registerResource() {
-    Burger burger = Burger();
+    BurgerStore burger = BurgerStore();
     ResourceBatchService service(burger);
 
     // DADO QUE blend e pao ja estao cadastrados
@@ -67,7 +67,7 @@ void testP1_registerResource() {
  * registers Hortifruti Z, then the suppliers are X, Y and Z, and Z is active.
  */
 void testP2_registerSupplier() {
-    Burger burger = Burger();
+    BurgerStore burger = BurgerStore();
     ResourceBatchService service(burger);
 
     // DADO QUE Frigorifico X e Padaria Y ja estao cadastrados
@@ -103,7 +103,7 @@ void testP2_registerSupplier() {
  * shipment is stored as accepted and linked to Frigorifico X.
  */
 void testP3_registerShipmentEntry() {
-    Burger burger = Burger();
+    BurgerStore burger = BurgerStore();
     ResourceBatchService service(burger);
 
     // DADO QUE o Frigorifico X esta cadastrado e ha 20 kg de blend na doca
@@ -142,7 +142,7 @@ void testP3_registerShipmentEntry() {
  * is created, expiring on 04/11/2026.
  */
 void testP4_openBatches() {
-    Burger burger = Burger();
+    BurgerStore burger = BurgerStore();
     ResourceBatchService service(burger);
 
     // DADO QUE existe uma carga aceita de 20 kg de blend (validade 7 dias)
@@ -186,7 +186,7 @@ void testP4_openBatches() {
  * AVAILABLE and batch 3 becomes EXPIRED. No batch is removed from the inventory.
  */
 void testP5_reevaluateBatchStatus() {
-    Burger burger = Burger();
+    BurgerStore burger = BurgerStore();
     ResourceBatchService service(burger);
 
     // DADO QUE existem lote 1 (blend, 20 kg, vence 04/11), lote 2 (blend, 10 kg, vence 07/11)
@@ -240,7 +240,7 @@ void testP5_reevaluateBatchStatus() {
  * requires the sorting. The query does not change the domain.
  */
 void testP6_priorityBatches() {
-    Burger burger = Burger();
+    BurgerStore burger = BurgerStore();
     ResourceBatchService service(burger);
 
     // DADO QUE existem dois lotes de blend (20 kg vence 04/11, 10 kg vence 07/11)
@@ -293,7 +293,7 @@ void testP6_priorityBatches() {
  * "Resource already exists." and the resources remain blend and bread.
  */
 void testA1_duplicateResource() {
-    Burger burger = Burger();
+    BurgerStore burger = BurgerStore();
     ResourceBatchService service(burger);
 
     // DADO QUE blend e pao ja estao cadastrados
@@ -329,7 +329,7 @@ void testA1_duplicateResource() {
  * refused with "Invalid supplier data." and the suppliers remain X and Y.
  */
 void testA2_supplierInvalidCnpj() {
-    Burger burger = Burger();
+    BurgerStore burger = BurgerStore();
     ResourceBatchService service(burger);
 
     // DADO QUE Frigorifico X e Padaria Y ja estao cadastrados
@@ -363,7 +363,7 @@ void testA2_supplierInvalidCnpj() {
  * cannot be opened ("Shipment has not been accepted.").
  */
 void testA3_shipmentWeightMismatch() {
-    Burger burger = Burger();
+    BurgerStore burger = BurgerStore();
     ResourceBatchService service(burger);
 
     // DADO QUE ha na doca uma carga de 20 kg de blend do Frigorifico X
@@ -404,7 +404,7 @@ void testA3_shipmentWeightMismatch() {
  * batch is created.
  */
 void testA4_openBatchesOfUnacceptedShipment() {
-    Burger burger = Burger();
+    BurgerStore burger = BurgerStore();
     ResourceBatchService service(burger);
 
     // DADO QUE existe uma carga de 20 kg de blend que nao foi aceita
@@ -442,7 +442,7 @@ void testA4_openBatchesOfUnacceptedShipment() {
  * inventory, marked as EXPIRED.
  */
 void testA8_expiredBatchNotListed() {
-    Burger burger = Burger();
+    BurgerStore burger = BurgerStore();
     ResourceBatchService service(burger);
 
     // DADO QUE o inventario tem blend (vence 04/11) e pao (venceu 01/11)

@@ -4,6 +4,7 @@
  */
 
 #include "../include/Shipment.h"
+#include <cmath>
 using namespace std;
 
 Shipment::Shipment(const Shipment& other) : id(other.id), supplierId(other.supplierId), receiptDate(other.receiptDate), accepted(other.accepted), resources(other.resources) {}
@@ -63,4 +64,22 @@ bool Shipment::removeResource(int resourceId) {
 
 const std::map<int, double>& Shipment::getResources() const {
     return resources;
+}
+
+bool Shipment::canBeAccepted() const {
+    return !accepted && !resources.empty();
+}
+
+bool Shipment::matchesMeasuredQuantities(const vector<double>& quantities) const {
+    if (resources.empty() || resources.size() != quantities.size()) return false;
+    map<int, double>::const_iterator item = resources.begin();
+    vector<double>::const_iterator measured = quantities.begin();
+    for (; item != resources.end(); ++item, ++measured) {
+        if (std::fabs(item->second - *measured) > 1e-6) return false;
+    }
+    return true;
+}
+
+void Shipment::accept() {
+    accepted = true;
 }

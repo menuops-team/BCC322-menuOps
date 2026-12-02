@@ -76,6 +76,11 @@ BatchStatus Batch::getStatus() const {
     return status;
 }
 
+bool Batch::isUsable() const {
+    return (status == BatchStatus::AVAILABLE || status == BatchStatus::NEAR_EXPIRATION)
+        && quantity > 0.0;
+}
+
 
 void Batch::setId(int id) {
     if (id <= 0) {

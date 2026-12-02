@@ -80,11 +80,14 @@ make clean       # remove os binários de bin/
 
 ## Histórico de lançamentos
 
+- **0.3.0 — Sprint 6**
+  - Separação das interfaces.
+  - Criação dos testes unitários.
+
 - **0.2.0 — Sprint 4**
-
   - Documentação do código no padrão Doxygen.
-
   - Adição de novo cenário de teste.
+
 * **0.1.0 — Sprint 3**
   * Implementação da estrutura inicial do sistema.
   * Implementação das classes concretas.

@@ -29,7 +29,7 @@ documentation:
     - make docs
     - test -s doc/html/index.html
   artifacts:
-    expose_as: Documentação Doxygen
+    expose_as: Doxygen
     paths:
       - doc/html/
   rules:

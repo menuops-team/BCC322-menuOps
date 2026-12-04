@@ -78,6 +78,12 @@ make build_dll   # gera a biblioteca dinâmica bin/app.dll (Windows)
 make clean       # remove os binários de bin/
 ```
 
+## Documentação Doxygen
+
+O GitLab gera a documentação apenas nos pipelines de merge requests com destino à branch `main`. Baixe o artefato do job `documentation`, extraia o arquivo e abra `doc/html/index.html`.
+
+Para gerar o HTML localmente, rode `make docs` com o Doxygen 1.18 e o Graphviz no `PATH`.
+
 ## Histórico de lançamentos
 
 - **0.3.0 — Sprint 6**

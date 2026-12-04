@@ -1,6 +1,7 @@
 stages:
   - build
   - functional_test
+  - documentation
 
 build:
   stage: build
@@ -16,3 +17,20 @@ functional_tests:
     - make run_func
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "staging"'
+
+documentation:
+  stage: documentation
+  image: debian:forky-slim
+  needs: []
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends doxygen graphviz make
+  script:
+    - make docs
+    - test -s doc/html/index.html
+  artifacts:
+    expose_as: Doxygen
+    paths:
+      - doc/html/
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main"'

@@ -17,6 +17,7 @@
  */
 class Shipment : public IShipment {
     friend class UnitShipmentTests; ///< Lets the unit tests inspect private state.
+    friend class BurgerFactory;
 private:
     int id;
     int supplierId;
@@ -24,23 +25,10 @@ private:
     bool accepted;
     std::map<int, double> resources;
 
-public:
-    Shipment() = delete;
-
-    /**
-     * @brief Copy constructor.
-     * @param other Shipment to copy from.
-     */
     Shipment(const Shipment& other);
-
-    /**
-     * @brief Constructs a shipment with its basic metadata.
-     * @param id Unique shipment identifier.
-     * @param supplierId Identifier of the supplier responsible for the shipment.
-     * @param receiptDate Date of receipt.
-     */
     Shipment(int id, int supplierId, const Date& receiptDate);
 
+public:
     /**
      * @brief Assigns another shipment to this one.
      * @param other Shipment to copy.

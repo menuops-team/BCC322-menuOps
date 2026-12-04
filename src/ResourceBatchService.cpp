@@ -4,6 +4,7 @@
  */
 
 #include "ResourceBatchService.h"
+#include "BurgerFactory.h"
 #include "BurgerStore.h"
 #include "Resource.h"
 #include "Supplier.h"
@@ -141,7 +142,7 @@ int ResourceBatchService::createResource(const std::string& name) {
     }
 
     const int id = nextId(resources);
-    burgerStore.addResource(new Resource(id, name));
+    burgerStore.addResource(BurgerFactory::createResource(id, name));
     return id;
 }
 
@@ -162,9 +163,8 @@ int ResourceBatchService::createSupplier(const std::string& name, const std::str
     }
 
     const int id = nextId(suppliers);
-    Supplier* supplier = new Supplier(id, name, cnpj, contact, deliveryTerms);
-    supplier->setActive(true);
-    burgerStore.addSupplier(supplier);
+    burgerStore.addSupplier(BurgerFactory::createSupplier(
+        id, name, cnpj, contact, deliveryTerms));
     return id;
 }
 
@@ -179,7 +179,7 @@ int ResourceBatchService::createShipment(int supplierId, const Date& receiptDate
         throw std::runtime_error("Invalid receipt date.");
 
     const int id = nextId(burgerStore.getShipments());
-    Shipment* shipment = new Shipment(id, supplierId, receiptDate);
+    Shipment* shipment = BurgerFactory::createShipment(id, supplierId, receiptDate);
     shipment->setAccepted(false);
     burgerStore.addShipment(shipment);
     return id;
@@ -209,10 +209,8 @@ int ResourceBatchService::createShipment(const Shipment& shipment) {
         }
     }
 
-    Shipment* copy = new Shipment(shipment);
     const int id = nextId(burgerStore.getShipments());
-    copy->setId(id);
-    burgerStore.addShipment(copy);
+    burgerStore.addShipment(BurgerFactory::copyShipment(id, shipment));
     return id;
 }
 

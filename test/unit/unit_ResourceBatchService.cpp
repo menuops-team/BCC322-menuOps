@@ -13,6 +13,7 @@
 #include "Batch.h"
 #include "BatchStatus.h"
 #include "BurgerStore.h"
+#include "BurgerFactory.h"
 #include "Date.h"
 #include "Resource.h"
 #include "ResourceBatchService.h"
@@ -119,7 +120,7 @@ vector<double> exactMeasures(const Shipment* shipment) {
  */
 int addAcceptedShipment(Fixture& fx, int supplierId, int resourceId,
                         const Date& receipt, double quantity) {
-    Shipment draft(1, supplierId, receipt);
+    Shipment draft = BurgerFactory::createShipmentDraft(1, supplierId, receipt);
     draft.addResource(resourceId, quantity);
     int shipmentId = fx.service.createShipment(draft);
 
@@ -307,7 +308,7 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_createShipmentByOb
     Date receipt = makeDate(26, 11, 2026);
 
     // Shipment valido: o servico guarda uma copia e define o id
-    Shipment draft(99, supplierId, receipt);
+    Shipment draft = BurgerFactory::createShipmentDraft(99, supplierId, receipt);
     draft.addResource(resourceId, 5.0);
     int id = fx.service.createShipment(draft);
 
@@ -328,19 +329,19 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_createShipmentByOb
     assert(fx.burger.getShipments().size() == 2);
 
     // Recurso inexistente
-    Shipment badResource(1, supplierId, receipt);
+    Shipment badResource = BurgerFactory::createShipmentDraft(1, supplierId, receipt);
     badResource.addResource(resourceId + 1000, 1.0);
     assert(throwsRuntimeError([&] { fx.service.createShipment(badResource); }));
 
     // Fornecedor inexistente
-    Shipment badSupplier(1, supplierId + 1000, receipt);
+    Shipment badSupplier = BurgerFactory::createShipmentDraft(1, supplierId + 1000, receipt);
     badSupplier.addResource(resourceId, 1.0);
     assert(throwsRuntimeError([&] { fx.service.createShipment(badSupplier); }));
 
     // Fornecedor inativo
     int inactiveId = addSupplier(fx, "98.765.432/0001-10");
     fx.burger.searchSupplier(inactiveId)->setActive(false);
-    Shipment fromInactive(1, inactiveId, receipt);
+    Shipment fromInactive = BurgerFactory::createShipmentDraft(1, inactiveId, receipt);
     fromInactive.addResource(resourceId, 1.0);
     assert(throwsRuntimeError([&] { fx.service.createShipment(fromInactive); }));
 
@@ -354,7 +355,7 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_acceptShipment() {
     int resourceId = addResource(fx, "Carne");
     Date receipt = makeDate(26, 11, 2026);
 
-    Shipment draft(1, supplierId, receipt);
+    Shipment draft = BurgerFactory::createShipmentDraft(1, supplierId, receipt);
     draft.addResource(resourceId, 5.0);
 
     // Quantidades conferem: aceita
@@ -428,7 +429,7 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
 
     // Shipment com dois recursos: dois lotes com ids unicos
     int cheeseId = addResource(fx, "Queijo");
-    Shipment draft(2, supplierId, receipt);
+    Shipment draft = BurgerFactory::createShipmentDraft(2, supplierId, receipt);
     draft.addResource(resourceId, 2.0);
     draft.addResource(cheeseId, 3.0);
     int twoId = fx.service.createShipment(draft);
@@ -457,7 +458,7 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
 
     // Tudo ou nada: um item sem vida util impede a abertura de todos
     int lettuceId = fx.service.createResource("Alface"); // sem shelf life
-    Shipment mixed(3, supplierId, receipt);
+    Shipment mixed = BurgerFactory::createShipmentDraft(3, supplierId, receipt);
     mixed.addResource(resourceId, 1.0);
     mixed.addResource(lettuceId, 1.0);
     int mixedId = fx.service.createShipment(mixed);

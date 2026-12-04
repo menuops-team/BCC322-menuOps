@@ -9,11 +9,12 @@
 #include <string>
 
 #include "Supplier.h"
+#include "BurgerFactory.h"
 
 using namespace std;
 
 void UnitSupplierTests::unit_Supplier_constructor() {
-    Supplier s(1, "Frigorifico Alfa", "12.345.678/0001-90",
+    Supplier s = BurgerFactory::createSupplierValue(1, "Frigorifico Alfa", "12.345.678/0001-90",
                "contato@alfa.com", "Entrega em 48h");
 
     assert(s.id == 1);
@@ -24,11 +25,11 @@ void UnitSupplierTests::unit_Supplier_constructor() {
 }
 
 void UnitSupplierTests::unit_Supplier_copyConstructor() {
-    Supplier original(2, "Hortifruti Beta", "98.765.432/0001-10",
+    Supplier original = BurgerFactory::createSupplierValue(2, "Hortifruti Beta", "98.765.432/0001-10",
                       "beta@hortifruti.com", "Entrega semanal");
     original.active = false;
 
-    Supplier copy(original);
+    Supplier copy = BurgerFactory::copySupplierValue(original);
 
     assert(copy.id == original.id);
     assert(copy.name == original.name);
@@ -45,9 +46,9 @@ void UnitSupplierTests::unit_Supplier_copyConstructor() {
 }
 
 void UnitSupplierTests::unit_Supplier_operatorAssignment() {
-    Supplier a(3, "Padaria Gama", "11.111.111/0001-11",
+    Supplier a = BurgerFactory::createSupplierValue(3, "Padaria Gama", "11.111.111/0001-11",
                "gama@padaria.com", "Entrega diaria");
-    Supplier b(4, "Bebidas Delta", "22.222.222/0001-22",
+    Supplier b = BurgerFactory::createSupplierValue(4, "Bebidas Delta", "22.222.222/0001-22",
                "delta@bebidas.com", "Entrega mensal");
     b.active = false;
 
@@ -75,21 +76,21 @@ void UnitSupplierTests::unit_Supplier_operatorAssignment() {
 void UnitSupplierTests::unit_Supplier_destructor() {
     // O destrutor e default; verifica destruicao via ponteiro de objeto
     // alocado dinamicamente (virtual), sem falhas.
-    Supplier* s = new Supplier(5, "Temperos Epsilon", "33.333.333/0001-33",
+    Supplier* s = BurgerFactory::createSupplier(5, "Temperos Epsilon", "33.333.333/0001-33",
                                "eps@temperos.com", "Retirada no local");
     assert(s->id == 5);
     delete s;
 
     // Destruicao ao sair de escopo
     {
-        Supplier local(6, "Laticinios Zeta", "44.444.444/0001-44",
+        Supplier local = BurgerFactory::createSupplierValue(6, "Laticinios Zeta", "44.444.444/0001-44",
                        "zeta@laticinios.com", "Entrega em 24h");
         assert(local.id == 6);
     }
 }
 
 void UnitSupplierTests::unit_Supplier_isActive() {
-    Supplier s(7, "Carnes Eta", "55.555.555/0001-55",
+    Supplier s = BurgerFactory::createSupplierValue(7, "Carnes Eta", "55.555.555/0001-55",
                "eta@carnes.com", "Entrega em 72h");
 
     s.active = true;
@@ -100,7 +101,7 @@ void UnitSupplierTests::unit_Supplier_isActive() {
 }
 
 void UnitSupplierTests::unit_Supplier_setActive() {
-    Supplier s(8, "Graos Theta", "66.666.666/0001-66",
+    Supplier s = BurgerFactory::createSupplierValue(8, "Graos Theta", "66.666.666/0001-66",
                "theta@graos.com", "Entrega quinzenal");
 
     s.setActive(true);
@@ -114,7 +115,7 @@ void UnitSupplierTests::unit_Supplier_setActive() {
 }
 
 void UnitSupplierTests::unit_Supplier_getId() {
-    Supplier s(9, "Molhos Iota", "77.777.777/0001-77",
+    Supplier s = BurgerFactory::createSupplierValue(9, "Molhos Iota", "77.777.777/0001-77",
                "iota@molhos.com", "Entrega em 48h");
 
     assert(s.getId() == s.id);
@@ -125,7 +126,7 @@ void UnitSupplierTests::unit_Supplier_getId() {
 }
 
 void UnitSupplierTests::unit_Supplier_setId() {
-    Supplier s(10, "Paes Kappa", "88.888.888/0001-88",
+    Supplier s = BurgerFactory::createSupplierValue(10, "Paes Kappa", "88.888.888/0001-88",
                "kappa@paes.com", "Entrega diaria");
 
     s.setId(42);
@@ -139,7 +140,7 @@ void UnitSupplierTests::unit_Supplier_setId() {
 }
 
 void UnitSupplierTests::unit_Supplier_getName() {
-    Supplier s(11, "Queijos Lambda", "99.999.999/0001-99",
+    Supplier s = BurgerFactory::createSupplierValue(11, "Queijos Lambda", "99.999.999/0001-99",
                "lambda@queijos.com", "Entrega semanal");
 
     assert(s.getName() == s.name);
@@ -150,7 +151,7 @@ void UnitSupplierTests::unit_Supplier_getName() {
 }
 
 void UnitSupplierTests::unit_Supplier_setName() {
-    Supplier s(12, "Nome Antigo", "10.101.010/0001-01",
+    Supplier s = BurgerFactory::createSupplierValue(12, "Nome Antigo", "10.101.010/0001-01",
                "mu@fornecedor.com", "Entrega em 48h");
 
     s.setName("Nome Novo");
@@ -161,7 +162,7 @@ void UnitSupplierTests::unit_Supplier_setName() {
 }
 
 void UnitSupplierTests::unit_Supplier_getCnpj() {
-    Supplier s(13, "Frutas Nu", "20.202.020/0001-02",
+    Supplier s = BurgerFactory::createSupplierValue(13, "Frutas Nu", "20.202.020/0001-02",
                "nu@frutas.com", "Entrega em 24h");
 
     assert(s.getCnpj() == s.cnpj);
@@ -172,7 +173,7 @@ void UnitSupplierTests::unit_Supplier_getCnpj() {
 }
 
 void UnitSupplierTests::unit_Supplier_setCnpj() {
-    Supplier s(14, "Verduras Xi", "40.404.040/0001-04",
+    Supplier s = BurgerFactory::createSupplierValue(14, "Verduras Xi", "40.404.040/0001-04",
                "xi@verduras.com", "Entrega semanal");
 
     s.setCnpj("50.505.050/0001-05");
@@ -183,7 +184,7 @@ void UnitSupplierTests::unit_Supplier_setCnpj() {
 }
 
 void UnitSupplierTests::unit_Supplier_getContact() {
-    Supplier s(15, "Ovos Omicron", "60.606.060/0001-06",
+    Supplier s = BurgerFactory::createSupplierValue(15, "Ovos Omicron", "60.606.060/0001-06",
                "omicron@ovos.com", "Entrega em 48h");
 
     assert(s.getContact() == s.contact);
@@ -194,7 +195,7 @@ void UnitSupplierTests::unit_Supplier_getContact() {
 }
 
 void UnitSupplierTests::unit_Supplier_setContact() {
-    Supplier s(16, "Oleos Pi", "70.707.070/0001-07",
+    Supplier s = BurgerFactory::createSupplierValue(16, "Oleos Pi", "70.707.070/0001-07",
                "pi@oleos.com", "Entrega mensal");
 
     s.setContact("novo@oleos.com");
@@ -205,7 +206,7 @@ void UnitSupplierTests::unit_Supplier_setContact() {
 }
 
 void UnitSupplierTests::unit_Supplier_getDeliveryTerms() {
-    Supplier s(17, "Embalagens Rho", "80.808.080/0001-08",
+    Supplier s = BurgerFactory::createSupplierValue(17, "Embalagens Rho", "80.808.080/0001-08",
                "rho@embalagens.com", "Frete por conta do comprador");
 
     assert(s.getDeliveryTerms() == s.deliveryTerms);
@@ -216,7 +217,7 @@ void UnitSupplierTests::unit_Supplier_getDeliveryTerms() {
 }
 
 void UnitSupplierTests::unit_Supplier_setDeliveryTerms() {
-    Supplier s(18, "Descartaveis Sigma", "90.909.090/0001-09",
+    Supplier s = BurgerFactory::createSupplierValue(18, "Descartaveis Sigma", "90.909.090/0001-09",
                "sigma@descartaveis.com", "Entrega em 72h");
 
     s.setDeliveryTerms("Entrega expressa");

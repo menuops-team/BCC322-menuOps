@@ -13,6 +13,7 @@
 #include <vector>
 #include <stdexcept>
 #include "BurgerStore.h"
+#include "BurgerFactory.h"
 #include "Resource.h"
 #include "Supplier.h"
 #include "Shipment.h"
@@ -111,7 +112,7 @@ void testP3_registerShipmentEntry() {
     int blendId = service.createResource("Blend");
 
     // QUANDO o estoquista registrar a carga conferida com a NF
-    Shipment shipment(0, supplierId, Date(28, 10, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
     shipment.addResource(blendId, 20.0);
     shipment.setAccepted(true);
     int shipmentId = service.createShipment(shipment);
@@ -150,7 +151,7 @@ void testP4_openBatches() {
     int blendId = service.createResource("Blend");
     burger.getShelfLifeTable().setShelfLife(blendId, 7);
 
-    Shipment shipment(0, supplierId, Date(28, 10, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
     shipment.addResource(blendId, 20.0);
     shipment.setAccepted(true);
     int shipmentId = service.createShipment(shipment);
@@ -197,17 +198,17 @@ void testP5_reevaluateBatchStatus() {
     int breadId = service.createResource("Pao");
     burger.getShelfLifeTable().setShelfLife(breadId, 1);
 
-    Shipment shipment1(0, supplierId, Date(28, 10, 2026));
+    Shipment shipment1 = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
     shipment1.addResource(blendId, 20.0);
     shipment1.setAccepted(true);
     int shipment1Id = service.createShipment(shipment1);
 
-    Shipment shipment2(0, supplierId, Date(31, 10, 2026));
+    Shipment shipment2 = BurgerFactory::createShipmentDraft(0, supplierId, Date(31, 10, 2026));
     shipment2.addResource(blendId, 10.0);
     shipment2.setAccepted(true);
     int shipment2Id = service.createShipment(shipment2);
 
-    Shipment shipment3(0, supplierId, Date(31, 10, 2026));
+    Shipment shipment3 = BurgerFactory::createShipmentDraft(0, supplierId, Date(31, 10, 2026));
     shipment3.addResource(breadId, 10.0);
     shipment3.setAccepted(true);
     int shipment3Id = service.createShipment(shipment3);
@@ -248,12 +249,12 @@ void testP6_priorityBatches() {
     int blendId = service.createResource("Blend");
     burger.getShelfLifeTable().setShelfLife(blendId, 7);
 
-    Shipment shipment1(0, supplierId, Date(28, 10, 2026));
+    Shipment shipment1 = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
     shipment1.addResource(blendId, 20.0);
     shipment1.setAccepted(true);
     int shipment1Id = service.createShipment(shipment1);
 
-    Shipment shipment2(0, supplierId, Date(31, 10, 2026));
+    Shipment shipment2 = BurgerFactory::createShipmentDraft(0, supplierId, Date(31, 10, 2026));
     shipment2.addResource(blendId, 10.0);
     shipment2.setAccepted(true);
     int shipment2Id = service.createShipment(shipment2);
@@ -371,7 +372,7 @@ void testA3_shipmentWeightMismatch() {
     int blendId = service.createResource("Blend");
     burger.getShelfLifeTable().setShelfLife(blendId, 7);
 
-    Shipment shipment(0, supplierId, Date(28, 10, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
     shipment.addResource(blendId, 20.0);
 
     int shipmentId = service.createShipment(shipment);
@@ -412,7 +413,7 @@ void testA4_openBatchesOfUnacceptedShipment() {
     int blendId = service.createResource("Blend");
     burger.getShelfLifeTable().setShelfLife(blendId, 7);
 
-    Shipment shipment(0, supplierId, Date(28, 10, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
     shipment.addResource(blendId, 20.0);
 
     int shipmentId = service.createShipment(shipment);   // sem acceptShipment
@@ -452,13 +453,13 @@ void testA8_expiredBatchNotListed() {
     int breadId = service.createResource("Pao");
     burger.getShelfLifeTable().setShelfLife(breadId, 1);
 
-    Shipment blendShipment(0, supplierId, Date(28, 10, 2026));
+    Shipment blendShipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
     blendShipment.addResource(blendId, 20.0);
     int blendShipmentId = service.createShipment(blendShipment);
 
     service.acceptShipment(blendShipmentId, {20.0});
 
-    Shipment breadShipment(0, supplierId, Date(31, 10, 2026));
+    Shipment breadShipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(31, 10, 2026));
     breadShipment.addResource(breadId, 10.0);
     int breadShipmentId = service.createShipment(breadShipment);
 

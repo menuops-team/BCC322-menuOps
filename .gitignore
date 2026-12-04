@@ -9,3 +9,5 @@
 
 /bin/*
 !/bin/.gitkeep
+
+/doc/html/

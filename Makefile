@@ -41,5 +41,9 @@ build_dll: build_o
 build_dll_app: build_dll
 	g++ $(SRC) $(CFLAGS) -o bin/app.exe
 
+.PHONY: docs
+docs:
+	doxygen Doxyfile
+
 clean:
 	rm -f bin/*.o bin/*.a bin/*.so bin/*.dll bin/*.exe bin/app bin/unit_testes bin/func_testes *.o

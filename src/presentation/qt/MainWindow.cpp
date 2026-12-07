@@ -1,0 +1,121 @@
+#include "MainWindow.h"
+
+#include "IResourceBatchQueries.h"
+#include "IResourceBatchService.h"
+
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QStackedWidget>
+#include <QStandardItemModel>
+#include <QTableView>
+#include <QVBoxLayout>
+#include <QWidget>
+#include <exception>
+
+MainWindow::MainWindow(IResourceBatchService& commands, IResourceBatchQueries& queries,
+                       QWidget* parent)
+    : QMainWindow(parent), commands_(commands), queries_(queries),
+      navigation_(new QListWidget(this)), pages_(new QStackedWidget(this)),
+      resourcesModel_(new QStandardItemModel(this)) {
+    setWindowTitle(QStringLiteral("MenuOps"));
+    resize(1000, 650);
+
+    auto* central = new QWidget(this);
+    auto* layout = new QHBoxLayout(central);
+    navigation_->setFixedWidth(190);
+    navigation_->addItems({QStringLiteral("Visão geral"), QStringLiteral("Recursos"),
+                           QStringLiteral("Estoque"), QStringLiteral("Fornecedores"),
+                           QStringLiteral("Recebimentos")});
+
+    addPlaceholderPage(QStringLiteral("Visão geral"),
+                       QStringLiteral("Indicadores e alertas serão implementados aqui."));
+    addResourcesPage();
+    addPlaceholderPage(QStringLiteral("Estoque"),
+                       QStringLiteral("Consulta e reavaliação de lotes será implementada aqui."));
+    addPlaceholderPage(QStringLiteral("Fornecedores"),
+                       QStringLiteral("Cadastro e consulta de fornecedores será implementado aqui."));
+    addPlaceholderPage(QStringLiteral("Recebimentos"),
+                       QStringLiteral("Registro e conferência de remessas será implementado aqui."));
+
+    layout->addWidget(navigation_);
+    layout->addWidget(pages_, 1);
+    setCentralWidget(central);
+    connect(navigation_, &QListWidget::currentRowChanged,
+            pages_, &QStackedWidget::setCurrentIndex);
+    navigation_->setCurrentRow(0);
+}
+
+void MainWindow::addPlaceholderPage(const QString& title, const QString& description) {
+    auto* page = new QWidget(pages_);
+    auto* layout = new QVBoxLayout(page);
+    auto* heading = new QLabel(title, page);
+    QFont headingFont = heading->font();
+    headingFont.setPointSize(20);
+    headingFont.setBold(true);
+    heading->setFont(headingFont);
+    auto* body = new QLabel(description, page);
+    body->setWordWrap(true);
+    layout->addWidget(heading);
+    layout->addWidget(body);
+    layout->addStretch();
+    pages_->addWidget(page);
+}
+
+void MainWindow::addResourcesPage() {
+    auto* page = new QWidget(pages_);
+    auto* layout = new QVBoxLayout(page);
+    auto* heading = new QLabel(QStringLiteral("Recursos"), page);
+    QFont headingFont = heading->font();
+    headingFont.setPointSize(20);
+    headingFont.setBold(true);
+    heading->setFont(headingFont);
+
+    auto* form = new QHBoxLayout();
+    auto* nameInput = new QLineEdit(page);
+    nameInput->setPlaceholderText(QStringLiteral("Nome do recurso"));
+    auto* createButton = new QPushButton(QStringLiteral("Cadastrar"), page);
+    form->addWidget(nameInput, 1);
+    form->addWidget(createButton);
+
+    resourcesModel_->setHorizontalHeaderLabels({QStringLiteral("ID"), QStringLiteral("Nome")});
+    auto* table = new QTableView(page);
+    table->setModel(resourcesModel_);
+    table->horizontalHeader()->setStretchLastSection(true);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+
+    layout->addWidget(heading);
+    layout->addLayout(form);
+    layout->addWidget(table, 1);
+    pages_->addWidget(page);
+
+    connect(createButton, &QPushButton::clicked, this, [this, nameInput, page]() {
+        try {
+            commands_.createResource(nameInput->text().trimmed().toStdString());
+            nameInput->clear();
+            refreshResources();
+        } catch (const std::exception& error) {
+            QMessageBox::warning(page, QStringLiteral("Não foi possível cadastrar"),
+                                 QString::fromUtf8(error.what()));
+        }
+    });
+    connect(nameInput, &QLineEdit::returnPressed, createButton, &QPushButton::click);
+    refreshResources();
+}
+
+void MainWindow::refreshResources() {
+    resourcesModel_->removeRows(0, resourcesModel_->rowCount());
+    const std::vector<ResourceView> resources = queries_.getResources();
+    for (const ResourceView& resource : resources) {
+        QList<QStandardItem*> row;
+        row << new QStandardItem(QString::number(resource.id));
+        row << new QStandardItem(QString::fromStdString(resource.name));
+        resourcesModel_->appendRow(row);
+    }
+}
+

@@ -1,0 +1,48 @@
+#include "ResourceBatchQueryService.h"
+
+#include "BurgerStore.h"
+#include "Resource.h"
+#include "Supplier.h"
+#include "Shipment.h"
+
+ResourceBatchQueryService::ResourceBatchQueryService(const BurgerStore& store)
+    : store_(store) {}
+
+std::vector<ResourceView> ResourceBatchQueryService::getResources() const {
+    std::vector<ResourceView> result;
+    for (const Resource* resource : store_.getResources()) {
+        result.push_back({resource->getId(), resource->getName()});
+    }
+    return result;
+}
+
+std::vector<SupplierView> ResourceBatchQueryService::getSuppliers() const {
+    std::vector<SupplierView> result;
+    for (const Supplier* supplier : store_.getSuppliers()) {
+        result.push_back({supplier->getId(), supplier->getName(), supplier->getCnpj(),
+                          supplier->getContact(), supplier->getDeliveryTerms(),
+                          supplier->isActive()});
+    }
+    return result;
+}
+
+std::vector<ShipmentView> ResourceBatchQueryService::getShipments() const {
+    std::vector<ShipmentView> result;
+    for (const Shipment* shipment : store_.getShipments()) {
+        result.push_back({shipment->getId(), shipment->getSupplierId(),
+                          shipment->getReceiptDate(), shipment->isAccepted(),
+                          shipment->getResources().size()});
+    }
+    return result;
+}
+
+std::vector<BatchView> ResourceBatchQueryService::getBatches() const {
+    std::vector<BatchView> result;
+    const std::vector<Batch>& batches = store_.getInventory().getBatches();
+    for (const Batch& batch : batches) {
+        result.push_back({batch.getId(), batch.getResourceId(), batch.getShipmentId(),
+                          batch.getQuantity(), batch.getPurchasePrice(),
+                          batch.getExpirationDate(), batch.getStatus()});
+    }
+    return result;
+}

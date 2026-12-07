@@ -12,15 +12,15 @@ Para a especificação completa de requisitos, atores, serviços e critérios de
 
 ## Instalação
 
-Pré-requisitos: `g++` com suporte a C++17, GNU `make` e `git`.
+Pré-requisitos para o desktop: Qt 6 Widgets, CMake e compilador C++17 compatível com a instalação do Qt. Para os alvos de teste do Makefile: GNU `make` e `g++`.
 
 OS X & Linux:
 
 ```sh
 # Debian/Ubuntu
-sudo apt install g++ make git
+sudo apt install g++ make git cmake ninja-build qt6-base-dev
 # Fedora/RHEL
-sudo dnf install gcc-c++ make git
+sudo dnf install gcc-c++ make git cmake ninja-build qt6-qtbase-devel
 git clone https://github.com/yuri4417/BCC322_menuOPS
 make build
 ```
@@ -28,12 +28,30 @@ make build
 Windows:
 
 ```sh
-# Instale o MSYS2 com mingw-w64 (g++) e make,
-# e execute os comandos abaixo no terminal Git Bash/MSYS2:
+# Instale Qt 6 (Widgets + MinGW compatível), CMake e GNU make.
+# Use um terminal com essas ferramentas disponíveis no PATH:
 git clone https://github.com/yuri4417/BCC322_menuOPS
 make build
 ```
 
+## Aplicação Qt e camadas
+
+A aplicação desktop usa Qt 6 Widgets e o framework `menuops_core` permanece independente de Qt. Para compilar e iniciar o desktop:
+
+```sh
+cmake -S . -B build-qt
+cmake --build build-qt
+./build-qt/menuops
+```
+
+No Windows, execute `build-qt/menuops.exe` (ou `build-qt/Debug/menuops.exe`, conforme o gerador). Para compilar apenas a camada de negócio sem Qt:
+
+```sh
+cmake -S . -B build-core -DMENUOPS_BUILD_DESKTOP=OFF
+cmake --build build-core --target menuops_core
+```
+
+O código está separado em `src/presentation/qt/` e `src/domain/` e `src/application/`. `app/main.cpp` compõe os serviços e injeta as portas de comando e consulta na janela. A tela Recursos cadastra por `IResourceBatchService` e lista por `IResourceBatchQueries`, sem acessar `BurgerStore` diretamente. A camada de persistência ainda não foi implementada; seus adaptadores poderão ser adicionados em `src/persistence/`: `BurgerStore` guarda dados apenas em memória; um adaptador de banco e repositórios persistentes poderão ser adicionados ali futuramente.
 ## Exemplo de uso
 
 Compilar a aplicação:
@@ -67,8 +85,8 @@ make clean
 Instale as dependências de desenvolvimento (`g++`, `make`, `git` — ver seção de instalação) e use os alvos do `Makefile` para compilar e testar, nas plataformas Linux e Windows (via Git Bash/MSYS2):
 
 ```sh
-make build       # compila src/*.cpp -> bin/app(.exe)
-make run         # compila e executa a aplicação
+make build       # configura e compila o aplicativo desktop Qt com CMake
+make run         # compila e executa o aplicativo desktop Qt
 make run_unit    # compila e executa os testes unitários (test/unit)
 make run_func    # compila e executa os testes funcionais (test/func)
 make build_o     # gera os objetos bin/*.o

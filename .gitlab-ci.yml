@@ -9,11 +9,12 @@ build:
     DEBIAN_FRONTEND: noninteractive
   before_script:
     - apt-get update -qq
-    - apt-get install -y --no-install-recommends cmake qt6-base-dev
+    - apt-get install -y --no-install-recommends cmake qt6-base-dev libsqlite3-dev
   script:
     - cmake --version
     - cmake -S . -B build-qt -DCMAKE_BUILD_TYPE=Release -DMENUOPS_BUILD_DESKTOP=ON
     - cmake --build build-qt --parallel "$(nproc)"
+    - ctest --test-dir build-qt --output-on-failure
   artifacts:
     paths:
       - build-qt/menuops

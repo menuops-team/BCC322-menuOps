@@ -24,6 +24,7 @@ private:
     Date receiptDate;
     bool accepted;
     std::map<int, double> resources;
+    std::map<int, double> unitPurchasePrices;
 
     Shipment(const Shipment& other);
     Shipment(int id, int supplierId, const Date& receiptDate);
@@ -108,6 +109,14 @@ public:
      * @return Read-only map of resource identifiers to quantities.
      */
     const std::map<int, double>& getResources() const;
+
+    /** Sets the price per declared unit for a resource already in the shipment. */
+    void setUnitPurchasePrice(int resourceId, double price);
+
+    /** Returns the recorded unit price, or zero for an item without a recorded price. */
+    double getUnitPurchasePrice(int resourceId) const;
+
+    const std::map<int, double>& getUnitPurchasePrices() const;
 
     /**
      * @brief Checks whether the shipment is awaiting inspection and contains resources.

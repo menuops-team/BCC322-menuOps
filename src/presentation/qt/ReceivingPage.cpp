@@ -24,6 +24,8 @@
 #include <vector>
 
 namespace {
+constexpr int measuredQuantityColumn = 3;
+
 QString formatDate(const Date& date) {
     return QStringLiteral("%1/%2/%3").arg(date.getDay(), 2, 10, QLatin1Char('0'))
         .arg(date.getMonth(), 2, 10, QLatin1Char('0')).arg(date.getYear());
@@ -34,8 +36,8 @@ ReceivingPage::ReceivingPage(IResourceBatchService& commands, IResourceBatchQuer
                              QWidget* parent)
     : QWidget(parent), commands_(commands), queries_(queries),
       supplierSelector_(new QComboBox(this)), receiptDate_(new QDateEdit(QDate::currentDate(), this)),
-      declaredItems_(new QTableWidget(0, 2, this)), inspectionSelector_(new QComboBox(this)),
-      measuredItems_(new QTableWidget(0, 3, this)),
+      declaredItems_(new QTableWidget(0, 3, this)), inspectionSelector_(new QComboBox(this)),
+      measuredItems_(new QTableWidget(0, 4, this)),
       acceptedShipmentSelector_(new QComboBox(this)), shipmentsModel_(new QStandardItemModel(this)) {
     auto* pageLayout = new QVBoxLayout(this);
     auto* title = new QLabel(QStringLiteral("Recebimentos"), this);
@@ -52,7 +54,7 @@ ReceivingPage::ReceivingPage(IResourceBatchService& commands, IResourceBatchQuer
     shipmentForm->addRow(QStringLiteral("Fornecedor"), supplierSelector_);
     shipmentForm->addRow(QStringLiteral("Data de recebimento"), receiptDate_);
     declaredItems_->setHorizontalHeaderLabels({QStringLiteral("Recurso"),
-                                                QStringLiteral("Quantidade declarada")});
+        QStringLiteral("Quantidade declarada"), QStringLiteral("Preço unitário (R$)")});
     declaredItems_->horizontalHeader()->setStretchLastSection(true);
     auto* itemActions = new QHBoxLayout();
     auto* addItem = new QPushButton(QStringLiteral("Adicionar recurso"), this);
@@ -72,8 +74,9 @@ ReceivingPage::ReceivingPage(IResourceBatchService& commands, IResourceBatchQuer
     auto* inspectionForm = new QFormLayout();
     inspectionForm->addRow(QStringLiteral("Remessa pendente"), inspectionSelector_);
     measuredItems_->setHorizontalHeaderLabels({QStringLiteral("Recurso"),
-        QStringLiteral("Declarado"), QStringLiteral("Medido")});
+        QStringLiteral("Declarado"), QStringLiteral("Preço unitário (R$)"), QStringLiteral("Medido")});
     measuredItems_->horizontalHeader()->setStretchLastSection(true);
+    measuredItems_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     auto* accept = new QPushButton(QStringLiteral("Conferir e aceitar remessa"), this);
     auto* openForm = new QFormLayout();
     openForm->addRow(QStringLiteral("Remessa aceita"), acceptedShipmentSelector_);
@@ -129,8 +132,13 @@ void ReceivingPage::addDeclaredItemRow() {
     quantity->setRange(0.001, 1000000000.0);
     quantity->setDecimals(3);
     quantity->setValue(1.0);
+    auto* unitPrice = new QDoubleSpinBox(declaredItems_);
+    unitPrice->setRange(0.0, 1000000000.0);
+    unitPrice->setDecimals(2);
+    unitPrice->setPrefix(QStringLiteral("R$ "));
     declaredItems_->setCellWidget(row, 0, resource);
     declaredItems_->setCellWidget(row, 1, quantity);
+    declaredItems_->setCellWidget(row, 2, unitPrice);
 }
 
 void ReceivingPage::refreshData(int selectShipmentId) {
@@ -224,11 +232,14 @@ void ReceivingPage::refreshInspectionItems() {
             measuredItems_->insertRow(row);
             measuredItems_->setItem(row, 0, new QTableWidgetItem(name));
             measuredItems_->setItem(row, 1, new QTableWidgetItem(QString::number(item.second)));
+            const auto unitPrice = shipment.unitPurchasePrices.find(item.first);
+            const double price = unitPrice != shipment.unitPurchasePrices.end() ? unitPrice->second : 0.0;
+            measuredItems_->setItem(row, 2, new QTableWidgetItem(QString::number(price, 'f', 2)));
             auto* measured = new QDoubleSpinBox(measuredItems_);
             measured->setRange(0.0, 1000000000.0);
             measured->setDecimals(3);
             measured->setValue(item.second);
-            measuredItems_->setCellWidget(row, 2, measured);
+            measuredItems_->setCellWidget(row, measuredQuantityColumn, measured);
         }
         break;
     }
@@ -252,12 +263,21 @@ void ReceivingPage::createShipment() {
     for (int row = 0; row < declaredItems_->rowCount(); ++row) {
         auto* resource = qobject_cast<QComboBox*>(declaredItems_->cellWidget(row, 0));
         auto* quantity = qobject_cast<QDoubleSpinBox*>(declaredItems_->cellWidget(row, 1));
-        if (!resource || resource->currentIndex() < 0 || !quantity) {
+        auto* unitPrice = qobject_cast<QDoubleSpinBox*>(declaredItems_->cellWidget(row, 2));
+        if (!resource || resource->currentIndex() < 0 || !quantity || !unitPrice) {
             QMessageBox::warning(this, QStringLiteral("Recurso necessário"),
                                  QStringLiteral("Cadastre recursos antes de montar a remessa."));
             return;
         }
-        draft.resources[resource->currentData().toInt()] += quantity->value();
+        const int resourceId = resource->currentData().toInt();
+        const auto [price, inserted] = draft.unitPurchasePrices.try_emplace(resourceId, unitPrice->value());
+        if (!inserted && price->second != unitPrice->value()) {
+            QMessageBox::warning(this, QStringLiteral("Preços unitários diferentes"),
+                QStringLiteral("Informe o mesmo preço unitário nas linhas de %1 nesta remessa.")
+                    .arg(resource->currentText()));
+            return;
+        }
+        draft.resources[resourceId] += quantity->value();
     }
 
     try {
@@ -279,17 +299,22 @@ void ReceivingPage::acceptShipment() {
     }
     std::vector<double> measured;
     for (int row = 0; row < measuredItems_->rowCount(); ++row) {
-        auto* value = qobject_cast<QDoubleSpinBox*>(measuredItems_->cellWidget(row, 2));
+        auto* value = qobject_cast<QDoubleSpinBox*>(measuredItems_->cellWidget(row, measuredQuantityColumn));
         if (value) measured.push_back(value->value());
     }
     const int id = inspectionSelector_->currentData().toInt();
-    if (commands_.acceptShipment(id, measured)) {
-        QMessageBox::information(this, QStringLiteral("Remessa aceita"),
-                                 QStringLiteral("A remessa %1 foi aceita.").arg(id));
-        refreshData();
-    } else {
-        QMessageBox::warning(this, QStringLiteral("Conferência não aprovada"),
-            QStringLiteral("As quantidades medidas não correspondem à declaração da remessa."));
+    try {
+        if (commands_.acceptShipment(id, measured)) {
+            QMessageBox::information(this, QStringLiteral("Remessa aceita"),
+                                     QStringLiteral("A remessa %1 foi aceita.").arg(id));
+            refreshData();
+        } else {
+            QMessageBox::warning(this, QStringLiteral("Conferência não aprovada"),
+                QStringLiteral("Confira as quantidades declaradas e se a remessa ainda está pendente."));
+        }
+    } catch (const std::exception& error) {
+        QMessageBox::warning(this, QStringLiteral("Não foi possível aceitar a remessa"),
+                             QString::fromUtf8(error.what()));
     }
 }
 

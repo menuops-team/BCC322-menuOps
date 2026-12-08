@@ -1,21 +1,39 @@
 #include "BurgerStore.h"
 #include "ResourceBatchService.h"
 #include "ResourceBatchQueryService.h"
+#include "SqliteInventoryRepository.h"
 #include "MainWindow.h"
 
 #include <QApplication>
+#include <QDir>
+#include <QMessageBox>
+#include <QStandardPaths>
+#include <exception>
+#include <stdexcept>
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("MenuOps"));
 
-    // Composition root: the desktop app selects concrete framework services.
-    BurgerStore store;
-    ResourceBatchService commands(store);
-    ResourceBatchQueryService queries(store);
-    MainWindow window(commands, queries);
-    window.show();
+    try {
+        const QString dataPath = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+        if (dataPath.isEmpty() || !QDir().mkpath(dataPath)) {
+            throw std::runtime_error("Não foi possível criar a pasta de dados do MenuOps.");
+        }
 
-    return app.exec();
+        const QString databasePath = QDir(dataPath).filePath(QStringLiteral("menuops.sqlite3"));
+        SqliteInventoryRepository repository(databasePath.toStdString());
+        BurgerStore store;
+        ResourceBatchService commands(store, repository);
+        ResourceBatchQueryService queries(store, repository);
+        MainWindow window(commands, queries);
+        window.show();
+
+        return app.exec();
+    } catch (const std::exception& error) {
+        QMessageBox::critical(nullptr, QStringLiteral("Não foi possível abrir o MenuOps"),
+                              QString::fromUtf8(error.what()));
+        return 1;
+    }
 }
 

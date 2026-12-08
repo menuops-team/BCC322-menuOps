@@ -153,6 +153,7 @@ void testP4_openBatches() {
 
     Shipment shipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
     shipment.addResource(blendId, 20.0);
+    shipment.setUnitPurchasePrice(blendId, 22.75);
     shipment.setAccepted(true);
     int shipmentId = service.createShipment(shipment);
 
@@ -171,6 +172,7 @@ void testP4_openBatches() {
     assert(batch.getResourceId() == blendId);
     assert(batch.getShipmentId() == shipmentId);
     assert(batch.getQuantity() == 20.0);
+    assert(batch.getPurchasePrice() == 22.75);
     assert(batch.getExpirationDate() == Date(4, 11, 2026));
     assert(batch.getStatus() == BatchStatus::AVAILABLE);
 }

@@ -4,11 +4,13 @@
 #include "IResourceBatchQueries.h"
 
 class BurgerStore;
+class IInventoryRepository;
 
-/** Implements read queries over the domain aggregate for application adapters. */
+/** Implements read queries over the configured application data sources. */
 class ResourceBatchQueryService final : public IResourceBatchQueries {
 public:
     explicit ResourceBatchQueryService(const BurgerStore& store);
+    ResourceBatchQueryService(const BurgerStore& store, const IInventoryRepository& repository);
 
     std::vector<ResourceView> getResources() const override;
     std::vector<SupplierView> getSuppliers() const override;
@@ -18,6 +20,7 @@ public:
 
 private:
     const BurgerStore& store_;
+    const IInventoryRepository* inventoryRepository_ = nullptr;
 };
 
 #endif

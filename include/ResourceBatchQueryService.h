@@ -14,6 +14,7 @@ public:
     std::vector<SupplierView> getSuppliers() const override;
     std::vector<ShipmentView> getShipments() const override;
     std::vector<BatchView> getBatches() const override;
+    std::vector<BatchView> getPriorityBatches() const override;
 
 private:
     const BurgerStore& store_;

@@ -11,6 +11,7 @@
 #include "Date.h"
 #include "Batch.h"
 #include "IResourceBatchService.h"
+#include "ShipmentDraft.h"
 
 class BurgerStore;
 class Shipment;
@@ -68,6 +69,8 @@ public:
      * @throws std::runtime_error If the supplier is invalid or the date is invalid.
      */
     int createShipment(int supplierId, const Date& receiptDate) override;
+    /** Creates a shipment with declared items and assigns its identifier. */
+    int createShipment(const ShipmentDraft& draft) override;
 
     /**
      * @brief Creates a shipment using an existing shipment object.
@@ -95,6 +98,8 @@ public:
      * @param today Reference date used for stock status assessment.
      */
     void reevaluateBatchStatus(const Date& today) override;
+    /** Sets the shelf life in days for a registered resource. */
+    void setShelfLife(int resourceId, int days) override;
 
     /**
      * @brief Validates measured quantities against a shipment declaration.

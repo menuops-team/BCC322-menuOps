@@ -4,6 +4,7 @@
 #include "Resource.h"
 #include "Supplier.h"
 #include "Shipment.h"
+#include <algorithm>
 
 ResourceBatchQueryService::ResourceBatchQueryService(const BurgerStore& store)
     : store_(store) {}
@@ -31,7 +32,7 @@ std::vector<ShipmentView> ResourceBatchQueryService::getShipments() const {
     for (const Shipment* shipment : store_.getShipments()) {
         result.push_back({shipment->getId(), shipment->getSupplierId(),
                           shipment->getReceiptDate(), shipment->isAccepted(),
-                          shipment->getResources().size()});
+                          shipment->getResources()});
     }
     return result;
 }
@@ -39,6 +40,28 @@ std::vector<ShipmentView> ResourceBatchQueryService::getShipments() const {
 std::vector<BatchView> ResourceBatchQueryService::getBatches() const {
     std::vector<BatchView> result;
     const std::vector<Batch>& batches = store_.getInventory().getBatches();
+    for (const Batch& batch : batches) {
+        result.push_back({batch.getId(), batch.getResourceId(), batch.getShipmentId(),
+                          batch.getQuantity(), batch.getPurchasePrice(),
+                          batch.getExpirationDate(), batch.getStatus()});
+    }
+    return result;
+}
+
+std::vector<BatchView> ResourceBatchQueryService::getPriorityBatches() const {
+    std::vector<Batch> batches;
+    const std::vector<Batch>& allBatches = store_.getInventory().getBatches();
+    for (const Batch& batch : allBatches) {
+        if (batch.isUsable()) batches.push_back(batch);
+    }
+    std::sort(batches.begin(), batches.end(), [](const Batch& left, const Batch& right) {
+        if (left.getExpirationDate() == right.getExpirationDate()) {
+            return left.getId() < right.getId();
+        }
+        return left.getExpirationDate() < right.getExpirationDate();
+    });
+
+    std::vector<BatchView> result;
     for (const Batch& batch : batches) {
         result.push_back({batch.getId(), batch.getResourceId(), batch.getShipmentId(),
                           batch.getQuantity(), batch.getPurchasePrice(),

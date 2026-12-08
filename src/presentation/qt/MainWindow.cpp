@@ -2,6 +2,9 @@
 
 #include "IResourceBatchQueries.h"
 #include "IResourceBatchService.h"
+#include "InventoryPage.h"
+#include "ReceivingPage.h"
+#include "SupplierPage.h"
 
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -11,6 +14,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStackedWidget>
+#include <QStandardItem>
 #include <QStandardItemModel>
 #include <QTableView>
 #include <QVBoxLayout>
@@ -35,18 +39,23 @@ MainWindow::MainWindow(IResourceBatchService& commands, IResourceBatchQueries& q
     addPlaceholderPage(QStringLiteral("Visão geral"),
                        QStringLiteral("Indicadores e alertas serão implementados aqui."));
     addResourcesPage();
-    addPlaceholderPage(QStringLiteral("Estoque"),
-                       QStringLiteral("Consulta e reavaliação de lotes será implementada aqui."));
-    addPlaceholderPage(QStringLiteral("Fornecedores"),
-                       QStringLiteral("Cadastro e consulta de fornecedores será implementado aqui."));
-    addPlaceholderPage(QStringLiteral("Recebimentos"),
-                       QStringLiteral("Registro e conferência de remessas será implementado aqui."));
+    auto* inventoryPage = new InventoryPage(commands_, queries_, pages_);
+    pages_->addWidget(inventoryPage);
+    auto* supplierPage = new SupplierPage(commands_, queries_, pages_);
+    pages_->addWidget(supplierPage);
+    auto* receivingPage = new ReceivingPage(commands_, queries_, pages_);
+    pages_->addWidget(receivingPage);
 
     layout->addWidget(navigation_);
     layout->addWidget(pages_, 1);
     setCentralWidget(central);
-    connect(navigation_, &QListWidget::currentRowChanged,
-            pages_, &QStackedWidget::setCurrentIndex);
+    connect(navigation_, &QListWidget::currentRowChanged, this,
+        [this, inventoryPage, supplierPage, receivingPage](int row) {
+            pages_->setCurrentIndex(row);
+            if (row == 2) inventoryPage->refresh();
+            else if (row == 3) supplierPage->refresh();
+            else if (row == 4) receivingPage->refresh();
+        });
     navigation_->setCurrentRow(0);
 }
 
@@ -118,4 +127,3 @@ void MainWindow::refreshResources() {
         resourcesModel_->appendRow(row);
     }
 }
-

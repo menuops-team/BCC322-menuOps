@@ -41,6 +41,10 @@ std::vector<SupplierView> ResourceBatchQueryService::getSuppliers() const {
 }
 
 std::vector<ShipmentView> ResourceBatchQueryService::getShipments() const {
+    if (inventoryRepository_) {
+        return inventoryRepository_->getShipments();
+    }
+
     std::vector<ShipmentView> result;
     for (const Shipment* shipment : store_.getShipments()) {
         result.push_back({shipment->getId(), shipment->getSupplierId(),

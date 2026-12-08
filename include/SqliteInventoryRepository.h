@@ -2,6 +2,7 @@
 #define SQLITE_INVENTORY_REPOSITORY_H
 
 #include <memory>
+#include <mutex>
 
 #include "IInventoryRepository.h"
 
@@ -22,12 +23,18 @@ public:
     std::optional<SupplierView> findSupplier(int supplierId) const override;
     std::vector<SupplierView> getSuppliers() const override;
 
+    int insertShipment(const Shipment& shipment) override;
+    std::unique_ptr<Shipment> findShipment(int shipmentId) const override;
+    std::vector<ShipmentView> getShipments() const override;
+    bool saveShipmentAcceptance(int shipmentId) override;
+
 private:
     struct CloseDatabase {
         void operator()(sqlite3* connection) const noexcept;
     };
 
     std::unique_ptr<sqlite3, CloseDatabase> database_;
+    mutable std::mutex mutex_;
 };
 
 #endif

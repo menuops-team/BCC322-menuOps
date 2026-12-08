@@ -75,7 +75,8 @@ bool Shipment::matchesMeasuredQuantities(const vector<double>& quantities) const
     map<int, double>::const_iterator item = resources.begin();
     vector<double>::const_iterator measured = quantities.begin();
     for (; item != resources.end(); ++item, ++measured) {
-        if (std::fabs(item->second - *measured) > 1e-6) return false;
+        if (!std::isfinite(item->second) || !std::isfinite(*measured) ||
+            std::fabs(item->second - *measured) > 1e-6) return false;
     }
     return true;
 }

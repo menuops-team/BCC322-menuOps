@@ -1,6 +1,8 @@
+#include "BurgerFactory.h"
 #include "BurgerStore.h"
 #include "ResourceBatchQueryService.h"
 #include "ResourceBatchService.h"
+#include "Shipment.h"
 #include "ShipmentDraft.h"
 #include "SqliteInventoryRepository.h"
 
@@ -8,6 +10,7 @@
 #include <chrono>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -163,6 +166,75 @@ void testSupplierPersistence(const std::string& databasePath) {
     }, "Supplier not found.");
 }
 
+void testShipmentPersistence(const std::string& databasePath) {
+    const Date receiptDate(29, 2, 2024);
+    int supplierId, blendId, breadId, shipmentId, emptyShipmentId;
+    {
+        SqliteInventoryRepository repository(databasePath);
+        BurgerStore store;
+        ResourceBatchService commands(store, repository);
+        ResourceBatchQueryService queries(store, repository);
+        supplierId = commands.createSupplier("Frigorífico", "03.456.789/0001-01", "", "Semanal");
+        blendId = commands.createResource("Blend");
+        breadId = commands.createResource("Pão");
+        commands.setShelfLife(blendId, 7);
+        commands.setShelfLife(breadId, 2);
+
+        auto invalid = BurgerFactory::createShipmentDraft(0, supplierId, receiptDate);
+        invalid.addResource(blendId, 20.5);
+        invalid.addResource(breadId + 1, 12.0);
+        requireError([&] { repository.insertShipment(invalid); }, "FOREIGN KEY constraint failed");
+        require(queries.getShipments().empty(),
+                "A failure on the second item should roll back the whole shipment.");
+
+        ShipmentDraft draft(supplierId, receiptDate);
+        draft.resources.emplace(breadId, 12.0);
+        draft.resources.emplace(blendId, 20.5);
+        shipmentId = commands.createShipment(draft);
+        emptyShipmentId = commands.createShipment(supplierId, receiptDate);
+    }
+
+    {
+        SqliteInventoryRepository repository(databasePath);
+        SqliteInventoryRepository concurrentReader(databasePath);
+        BurgerStore store;
+        ResourceBatchService commands(store, repository);
+        ResourceBatchQueryService queries(store, repository);
+        const auto shipments = queries.getShipments();
+        require(shipments.size() == 2, "The shipments were lost after reopening.");
+        const auto& shipment = shipments.front();
+        require(shipment.id == shipmentId && shipment.supplierId == supplierId &&
+                shipment.receiptDate == receiptDate && !shipment.accepted &&
+                shipment.resources.size() == 2 && shipment.resources.at(blendId) == 20.5 &&
+                shipment.resources.at(breadId) == 12.0, "The pending shipment fields were not restored.");
+        require(shipments.back().id == emptyShipmentId && shipments.back().resources.empty() &&
+                !commands.acceptShipment(emptyShipmentId, {}) &&
+                !repository.saveShipmentAcceptance(emptyShipmentId),
+                "An empty shipment should stay pending.");
+        require(!commands.acceptShipment(shipmentId, {20.0, 12.0}) &&
+                !commands.acceptShipment(shipmentId, {20.5, std::numeric_limits<double>::quiet_NaN()}),
+                "A mismatched measurement should leave the shipment pending.");
+
+        const auto pending = concurrentReader.findShipment(shipmentId);
+        require(pending && !pending->isAccepted(), "The shipment should still be pending.");
+        require(commands.acceptShipment(shipmentId, {20.5, 12.0}), "Acceptance did not succeed.");
+        require(!concurrentReader.saveShipmentAcceptance(shipmentId),
+                "A second connection should not accept the same shipment again.");
+    }
+
+    SqliteInventoryRepository repository(databasePath);
+    BurgerStore store;
+    ResourceBatchService commands(store, repository);
+    const auto saved = repository.findShipment(shipmentId);
+    require(saved && saved->isAccepted() && saved->getResources().size() == 2,
+            "Acceptance and the items should survive another restart.");
+    require(!commands.acceptShipment(shipmentId, {20.5, 12.0}),
+            "An accepted shipment should not be accepted again.");
+    require(commands.openBatches(shipmentId).size() == 2 &&
+            commands.openBatches(shipmentId).empty(),
+            "The accepted shipment should still open its batches through the service.");
+}
+
 } // namespace
 
 int main() {
@@ -170,6 +242,7 @@ int main() {
         const TemporaryDirectory directory;
         testResourcePersistence((directory.path / "menuops.sqlite3").u8string());
         testSupplierPersistence((directory.path / "previous-schema.sqlite3").u8string());
+        testShipmentPersistence((directory.path / "shipments.sqlite3").u8string());
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

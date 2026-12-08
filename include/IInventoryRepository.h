@@ -1,13 +1,16 @@
 #ifndef IINVENTORY_REPOSITORY_H
 #define IINVENTORY_REPOSITORY_H
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "ResourceBatchViews.h"
 
-/** Persistence operations for the resource and supplier catalogs. */
+class Shipment;
+
+/** Persistence operations for catalogs and incoming shipments. */
 class IInventoryRepository {
 public:
     virtual ~IInventoryRepository() = default;
@@ -22,6 +25,11 @@ public:
         const std::string& contact, const std::string& deliveryTerms) = 0;
     virtual std::optional<SupplierView> findSupplier(int supplierId) const = 0;
     virtual std::vector<SupplierView> getSuppliers() const = 0;
+
+    virtual int insertShipment(const Shipment& shipment) = 0;
+    virtual std::unique_ptr<Shipment> findShipment(int shipmentId) const = 0;
+    virtual std::vector<ShipmentView> getShipments() const = 0;
+    virtual bool saveShipmentAcceptance(int shipmentId) = 0;
 };
 
 #endif

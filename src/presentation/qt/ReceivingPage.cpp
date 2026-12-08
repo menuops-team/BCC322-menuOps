@@ -283,13 +283,18 @@ void ReceivingPage::acceptShipment() {
         if (value) measured.push_back(value->value());
     }
     const int id = inspectionSelector_->currentData().toInt();
-    if (commands_.acceptShipment(id, measured)) {
-        QMessageBox::information(this, QStringLiteral("Remessa aceita"),
-                                 QStringLiteral("A remessa %1 foi aceita.").arg(id));
-        refreshData();
-    } else {
-        QMessageBox::warning(this, QStringLiteral("Conferência não aprovada"),
-            QStringLiteral("As quantidades medidas não correspondem à declaração da remessa."));
+    try {
+        if (commands_.acceptShipment(id, measured)) {
+            QMessageBox::information(this, QStringLiteral("Remessa aceita"),
+                                     QStringLiteral("A remessa %1 foi aceita.").arg(id));
+            refreshData();
+        } else {
+            QMessageBox::warning(this, QStringLiteral("Conferência não aprovada"),
+                QStringLiteral("Confira as quantidades declaradas e se a remessa ainda está pendente."));
+        }
+    } catch (const std::exception& error) {
+        QMessageBox::warning(this, QStringLiteral("Não foi possível aceitar a remessa"),
+                             QString::fromUtf8(error.what()));
     }
 }
 

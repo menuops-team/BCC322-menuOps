@@ -16,6 +16,7 @@ target_include_directories(menuops_core PUBLIC
 target_compile_features(menuops_core PUBLIC cxx_std_17)
 
 find_package(SQLite3 3.35 REQUIRED)
+find_package(Threads REQUIRED)
 if(TARGET SQLite3::SQLite3)
     set(MENUOPS_SQLITE_TARGET SQLite3::SQLite3)
 else()
@@ -28,7 +29,7 @@ configure_file(src/persistence/SqliteSchema.h.in generated/SqliteSchema.h @ONLY)
 
 add_library(menuops_sqlite src/persistence/SqliteInventoryRepository.cpp)
 target_include_directories(menuops_sqlite PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
-target_link_libraries(menuops_sqlite PUBLIC menuops_core PRIVATE "${MENUOPS_SQLITE_TARGET}")
+target_link_libraries(menuops_sqlite PUBLIC menuops_core PRIVATE "${MENUOPS_SQLITE_TARGET}" Threads::Threads)
 
 if(MENUOPS_BUILD_DESKTOP)
     find_package(Qt6 REQUIRED COMPONENTS Widgets)

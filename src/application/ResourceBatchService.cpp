@@ -202,15 +202,7 @@ void ResourceBatchService::requireActiveSupplier(int supplierId) const {
 
 /** @details The supplier must exist and be active, and the receipt date must be valid. */
 int ResourceBatchService::createShipment(int supplierId, const Date& receiptDate) {
-    requireActiveSupplier(supplierId);
-    if (!receiptDate.isValid()) 
-        throw std::runtime_error("Invalid receipt date.");
-
-    const int id = nextId(burgerStore.getShipments());
-    Shipment* shipment = BurgerFactory::createShipment(id, supplierId, receiptDate);
-    shipment->setAccepted(false);
-    burgerStore.addShipment(shipment);
-    return id;
+    return createShipment(BurgerFactory::createShipmentDraft(0, supplierId, receiptDate));
 }
 
 /**
@@ -243,9 +235,13 @@ int ResourceBatchService::createShipment(const Shipment& shipment) {
         if (!resourceExists) {
             throw std::runtime_error("Resource not found.");
         }
-        if (it->second <= 0.0) {
+        if (!std::isfinite(it->second) || it->second <= 0.0) {
             throw std::runtime_error("Invalid shipment items.");
         }
+    }
+
+    if (inventoryRepository) {
+        return inventoryRepository->insertShipment(shipment);
     }
 
     const int id = nextId(burgerStore.getShipments());
@@ -256,11 +252,12 @@ int ResourceBatchService::createShipment(const Shipment& shipment) {
 /** @details Acceptance occurs only when the shipment is pending and every measured quantity matches. */
 bool ResourceBatchService::acceptShipment(int shipmentId,
                                           const std::vector<double>& measuredQuantities) {
-    Shipment* shipment = burgerStore.searchShipment(shipmentId);
+    const auto saved = inventoryRepository ? inventoryRepository->findShipment(shipmentId) : nullptr;
+    Shipment* shipment = inventoryRepository ? saved.get() : burgerStore.searchShipment(shipmentId);
     if (shipment == nullptr || !shipment->canBeAccepted()) return false;
     if (!shipment->matchesMeasuredQuantities(measuredQuantities)) return false;
     shipment->accept();
-    return true;
+    return !inventoryRepository || inventoryRepository->saveShipmentAcceptance(shipmentId);
 }
 
 std::optional<int> ResourceBatchService::findResourceShelfLife(int resourceId) const {
@@ -281,7 +278,8 @@ std::optional<int> ResourceBatchService::findResourceShelfLife(int resourceId) c
 std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
     std::vector<int> ids;
 
-    Shipment* shipment = burgerStore.searchShipment(shipmentId);
+    const auto saved = inventoryRepository ? inventoryRepository->findShipment(shipmentId) : nullptr;
+    const Shipment* shipment = inventoryRepository ? saved.get() : burgerStore.searchShipment(shipmentId);
     if (shipment == nullptr) return ids;
     if (!shipment->isAccepted()) {
         throw std::runtime_error("Shipment has not been accepted.");

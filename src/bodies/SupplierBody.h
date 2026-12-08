@@ -11,6 +11,15 @@ struct SupplierBody : public Body {
     std::string contact;
     std::string deliveryTerms;
     bool active;
+
+    void copyFrom(const SupplierBody& other) {
+        id = other.id;
+        name = other.name;
+        cnpj = other.cnpj;
+        contact = other.contact;
+        deliveryTerms = other.deliveryTerms;
+        active = other.active;
+    }
 };
 
 #endif

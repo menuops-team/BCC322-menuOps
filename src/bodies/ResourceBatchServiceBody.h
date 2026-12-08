@@ -6,8 +6,7 @@
 #include "IInventoryRepository.h"
 
 struct ResourceBatchServiceBody : public Body {
-    explicit ResourceBatchServiceBody(BurgerStore& store) : burgerStore(store) {}
-    BurgerStore& burgerStore;
+    BurgerStore* burgerStore = nullptr;
     int nextBatchId;
     IInventoryRepository* inventoryRepository = nullptr;
 };

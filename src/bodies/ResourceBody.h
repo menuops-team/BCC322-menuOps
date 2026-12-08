@@ -7,6 +7,11 @@
 struct ResourceBody : public Body {
     int id;
     std::string name;
+
+    void copyFrom(const ResourceBody& other) {
+        id = other.id;
+        name = other.name;
+    }
 };
 
 #endif

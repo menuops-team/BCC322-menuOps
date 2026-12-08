@@ -25,7 +25,7 @@ struct ResourceBatchServiceBody;
  * @class ResourceBatchService
  * @brief Coordinates the domain operations that create and validate resources, suppliers, shipments, and batches.
  */
-class ResourceBatchService : public IResourceBatchService {
+class ResourceBatchService : public IResourceBatchService, public Handle<ResourceBatchServiceBody> {
     friend class UnitResourceBatchServiceTests;
 private:
 
@@ -117,8 +117,6 @@ public:
      */
     bool acceptShipment(int shipmentId, const std::vector<double>& measuredQuantities) override;
 
-private:
-    Handle<ResourceBatchServiceBody> pImpl_;
 };
 
 #endif

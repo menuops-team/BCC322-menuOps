@@ -14,6 +14,7 @@
 #include "bodies/DateBody.h"
 #include "bodies/BatchBody.h"
 #include "bodies/ResourceBody.h"
+#include "bodies/CopyOnWrite.h"
 #include "bodies/SupplierBody.h"
 #include "bodies/ShipmentBody.h"
 #include "bodies/ShelfLifeTableBody.h"
@@ -72,7 +73,9 @@ void UnitResourceTests::unit_Resource_copyConstructor() {
 
     // the copy is independent from the original
     Resource modified = BurgerFactory::copyResourceValue(original);
+    makeUnique(modified.pImpl_);
     modified.pImpl_->id = 3;
+    makeUnique(modified.pImpl_);
     modified.pImpl_->name = "Tomate";
     assert(original.pImpl_->id == 2);
     assert(original.pImpl_->name == "Pao");
@@ -106,12 +109,14 @@ void UnitResourceTests::unit_Resource_destructor() {
 
 void UnitResourceTests::unit_Resource_getId() {
     Resource resource = BurgerFactory::createResourceValue(1, "Blend");
+    makeUnique(resource.pImpl_);
     resource.pImpl_->id = 7;
     assert(resource.getId() == 7);
 }
 
 void UnitResourceTests::unit_Resource_getName() {
     Resource resource = BurgerFactory::createResourceValue(1, "Blend");
+    makeUnique(resource.pImpl_);
     resource.pImpl_->name = "Queijo";
     assert(resource.getName() == "Queijo");
 }

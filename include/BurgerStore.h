@@ -23,7 +23,7 @@ struct BurgerStoreBody;
  * @brief Domain root that owns the collections and inventory state of the application.
  */
 
-class BurgerStore {
+class BurgerStore : public Handle<BurgerStoreBody> {
 
     friend class UnitBurgerStoreTests;
     
@@ -150,8 +150,6 @@ public:
      */
     const ShelfLifeTable& getShelfLifeTable() const;
 
-private:
-    Handle<BurgerStoreBody> pImpl_;
 };
 
 #endif

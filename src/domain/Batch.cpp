@@ -8,12 +8,12 @@
 #include <cmath>
 #include <stdexcept>
 #include "bodies/BatchBody.h"
+#include "bodies/CopyOnWrite.h"
 
 using namespace std;
 
 Batch::Batch(int id, int resourceId, int shipmentId, double quantity, double purchasePrice, 
-    const Date& expirationDate, BatchStatus status)
-    : pImpl_(new BatchBody(expirationDate)) {
+    const Date& expirationDate, BatchStatus status) {
     setId(id);
     setResourceId(resourceId);
     setShipmentId(shipmentId);
@@ -23,10 +23,10 @@ Batch::Batch(int id, int resourceId, int shipmentId, double quantity, double pur
     setStatus(status);
 }
 
-Batch::Batch(const Batch& other) : pImpl_(other.pImpl_) {}
+Batch::Batch(const Batch& other) : Handle<BatchBody>(other) {}
 
 Batch& Batch::operator=(const Batch& other) {
-    pImpl_ = other.pImpl_;
+    Handle<BatchBody>::operator=(other);
     return *this;
 }
 
@@ -67,6 +67,7 @@ bool Batch::isUsable() const {
 
 
 void Batch::setId(int id) {
+    makeUnique(pImpl_);
     if (id <= 0) {
         throw invalid_argument("Batch ID must be positive");
     }
@@ -74,6 +75,7 @@ void Batch::setId(int id) {
 }
 
 void Batch::setResourceId(int resourceId) {
+    makeUnique(pImpl_);
     if (resourceId <= 0) {
         throw invalid_argument("Resource ID must be positive");
     }
@@ -81,6 +83,7 @@ void Batch::setResourceId(int resourceId) {
 }
 
 void Batch::setShipmentId(int shipmentId) {
+    makeUnique(pImpl_);
     if (shipmentId <= 0) {
         throw invalid_argument("Shipment ID must be positive");
     }
@@ -88,6 +91,7 @@ void Batch::setShipmentId(int shipmentId) {
 }
 
 void Batch::setQuantity(double quantity) {
+    makeUnique(pImpl_);
     if (!isfinite(quantity) || quantity <= 0.0) {
         throw invalid_argument("Batch quantity must be positive and finite");
     }
@@ -95,6 +99,7 @@ void Batch::setQuantity(double quantity) {
 }
 
 void Batch::setPurchasePrice(double price) {
+    makeUnique(pImpl_);
     if (!isfinite(price) || price < 0.0) {
         throw invalid_argument("Batch purchase price must be non-negative and finite");
     }
@@ -102,6 +107,7 @@ void Batch::setPurchasePrice(double price) {
 }
 
 void Batch::setExpirationDate(const Date& date) {
+    makeUnique(pImpl_);
     if (!date.isValid()) {
         throw invalid_argument("Batch expiration date must be valid");
     }
@@ -109,6 +115,7 @@ void Batch::setExpirationDate(const Date& date) {
 }
 
 void Batch::setStatus(BatchStatus status) {
+    makeUnique(pImpl_);
     switch (status) {
         case BatchStatus::AVAILABLE:
         case BatchStatus::NEAR_EXPIRATION:

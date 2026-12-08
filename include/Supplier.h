@@ -16,7 +16,7 @@ struct SupplierBody;
  * @class Supplier
  * @brief Represents a supplier that can provide resources and shipments.
  */
-class Supplier : public ISupplier {
+class Supplier : public ISupplier, public Handle<SupplierBody> {
     friend class UnitSupplierTests; ///< Lets the unit tests inspect private state.
     friend class BurgerFactory;
 private:
@@ -116,8 +116,6 @@ public:
      */
     void setActive(bool active);
 
-private:
-    Handle<SupplierBody> pImpl_;
 };
 
 #endif

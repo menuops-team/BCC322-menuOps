@@ -17,7 +17,7 @@ struct BatchBody;
  * @class Batch
  * @brief Represents a single inventory batch associated with a resource and shipment.
  */
-class Batch : public IBatch {
+class Batch : public IBatch, public Handle<BatchBody> {
     friend class UnitBatchTests;
 private:
 
@@ -153,8 +153,6 @@ public:
      */
     void setStatus(BatchStatus status);
 
-private:
-    Handle<BatchBody> pImpl_;
 };
 
 #endif

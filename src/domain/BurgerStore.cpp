@@ -49,7 +49,7 @@ T* searchObject(const vector<T*>& container, int id) {
 
 }
 
-BurgerStore::BurgerStore() : pImpl_(new BurgerStoreBody) {}
+BurgerStore::BurgerStore() {}
 
 BurgerStore::~BurgerStore() = default;
 
@@ -67,20 +67,20 @@ BurgerStore::BurgerStore(const BurgerStore& other) : BurgerStore() {
 BurgerStore& BurgerStore::operator=(const BurgerStore& other) {
     if (this != &other) {
         BurgerStore copy(other);
-        pImpl_.swap(copy.pImpl_);
+        std::swap(pImpl_, copy.pImpl_);
     }
     return *this;
 }
 
 // Mover troca os corpos; a origem continua valida e vazia.
 BurgerStore::BurgerStore(BurgerStore&& other) : BurgerStore() {
-    pImpl_.swap(other.pImpl_);
+    std::swap(pImpl_, other.pImpl_);
 }
 
 BurgerStore& BurgerStore::operator=(BurgerStore&& other) {
     if (this != &other) {
         BurgerStore moved(static_cast<BurgerStore&&>(other));
-        pImpl_.swap(moved.pImpl_);
+        std::swap(pImpl_, moved.pImpl_);
     }
     return *this;
 }

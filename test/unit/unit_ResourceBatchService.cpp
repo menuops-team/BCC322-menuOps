@@ -166,7 +166,7 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_constructor() {
     BurgerStore burger;
     ResourceBatchService service(burger);
 
-    assert(&service.pImpl_->burgerStore == &burger);
+    assert(service.pImpl_->burgerStore == &burger);
 
     // Estado inicial
     assert(service.pImpl_->nextBatchId == 1);

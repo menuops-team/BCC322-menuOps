@@ -8,18 +8,20 @@
 
 using namespace std;
 
-Inventory::Inventory() : pImpl_(new InventoryBody) {}
+Inventory::Inventory() {}
 
 Inventory::Inventory(const std::vector<Batch>& batches) : Inventory() {
     pImpl_->batches = batches;
 }
 
 // Copia profunda: getBatches() entrega referencia mutavel, que nao pode ser compartilhada.
-Inventory::Inventory(const Inventory& other) : pImpl_(new InventoryBody(*other.pImpl_)) {}
+Inventory::Inventory(const Inventory& other) : Inventory() {
+    pImpl_->batches = other.pImpl_->batches;
+}
 
 Inventory& Inventory::operator=(const Inventory& other) {
     Inventory copy(other);
-    pImpl_.swap(copy.pImpl_);
+    std::swap(pImpl_, copy.pImpl_);
     return *this;
 }
 

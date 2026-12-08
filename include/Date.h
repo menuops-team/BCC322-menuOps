@@ -13,7 +13,7 @@ struct DateBody;
  * @class Date
  * @brief Represents a civil date and provides comparison and validation operations.
  */
-class Date {
+class Date : public Handle<DateBody> {
     friend class UnitDateTests;
 
 private:
@@ -110,8 +110,6 @@ public:
      */
     bool operator>(const Date& other) const;
 
-private:
-    Handle<DateBody> pImpl_;
 };
 
 #endif

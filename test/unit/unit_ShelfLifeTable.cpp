@@ -14,6 +14,7 @@
 #include "bodies/SupplierBody.h"
 #include "bodies/ShipmentBody.h"
 #include "bodies/ShelfLifeTableBody.h"
+#include "bodies/CopyOnWrite.h"
 #include "bodies/InventoryBody.h"
 #include "bodies/BurgerStoreBody.h"
 #include "bodies/ResourceBatchServiceBody.h"
@@ -26,7 +27,9 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_constructor() {
 
 void UnitShelfLifeTableTests::unit_ShelfLifeTable_copyConstructor() {
     ShelfLifeTable original;
+    makeUnique(original.pImpl_);
     original.pImpl_->shelfLifeDays[1] = 30;
+    makeUnique(original.pImpl_);
     original.pImpl_->shelfLifeDays[2] = 7;
 
     ShelfLifeTable copied(original);
@@ -34,6 +37,7 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_copyConstructor() {
     assert(copied.pImpl_->shelfLifeDays.at(1) == 30);
     assert(copied.pImpl_->shelfLifeDays.at(2) == 7);
 
+    makeUnique(copied.pImpl_);
     copied.pImpl_->shelfLifeDays[1] = 45;
     assert(original.pImpl_->shelfLifeDays.at(1) == 30);
     assert(copied.pImpl_->shelfLifeDays.at(1) == 45);
@@ -41,10 +45,13 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_copyConstructor() {
 
 void UnitShelfLifeTableTests::unit_ShelfLifeTable_operatorAssignment() {
     ShelfLifeTable source;
+    makeUnique(source.pImpl_);
     source.pImpl_->shelfLifeDays[3] = 14;
+    makeUnique(source.pImpl_);
     source.pImpl_->shelfLifeDays[4] = 60;
 
     ShelfLifeTable assigned;
+    makeUnique(assigned.pImpl_);
     assigned.pImpl_->shelfLifeDays[99] = 1;
     ShelfLifeTable& result = (assigned = source);
 
@@ -58,6 +65,7 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_operatorAssignment() {
     assert(assigned.pImpl_->shelfLifeDays.size() == 2);
     assert(assigned.pImpl_->shelfLifeDays.at(3) == 14);
 
+    makeUnique(assigned.pImpl_);
     assigned.pImpl_->shelfLifeDays[3] = 21;
     assert(source.pImpl_->shelfLifeDays.at(3) == 14);
 }
@@ -90,6 +98,7 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_setShelfLife() {
 
 void UnitShelfLifeTableTests::unit_ShelfLifeTable_getShelfLife() {
     ShelfLifeTable table;
+    makeUnique(table.pImpl_);
     table.pImpl_->shelfLifeDays[10] = 30;
 
     assert(table.getShelfLife(10) == 30);
@@ -100,6 +109,7 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_containsResource() {
     ShelfLifeTable table;
     assert(!table.containsResource(10));
 
+    makeUnique(table.pImpl_);
     table.pImpl_->shelfLifeDays[10] = 30;
     assert(table.containsResource(10));
     assert(!table.containsResource(11));
@@ -107,7 +117,9 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_containsResource() {
 
 void UnitShelfLifeTableTests::unit_ShelfLifeTable_removeResource() {
     ShelfLifeTable table;
+    makeUnique(table.pImpl_);
     table.pImpl_->shelfLifeDays[10] = 30;
+    makeUnique(table.pImpl_);
     table.pImpl_->shelfLifeDays[20] = 7;
 
     assert(table.removeResource(10));
@@ -123,7 +135,9 @@ void UnitShelfLifeTableTests::unit_ShelfLifeTable_removeResource() {
 
 void UnitShelfLifeTableTests::unit_ShelfLifeTable_clear() {
     ShelfLifeTable table;
+    makeUnique(table.pImpl_);
     table.pImpl_->shelfLifeDays[10] = 30;
+    makeUnique(table.pImpl_);
     table.pImpl_->shelfLifeDays[20] = 7;
 
     table.clear();

@@ -15,6 +15,7 @@
  */
 class Supplier : public ISupplier {
     friend class UnitSupplierTests; ///< Lets the unit tests inspect private state.
+    friend class BurgerFactory;
 private:
     int id;
     std::string name;
@@ -23,26 +24,11 @@ private:
     std::string deliveryTerms;
     bool active;
 
-public:
-    Supplier() = delete;
-
-    /**
-     * @brief Copy constructor.
-     * @param other Supplier to copy from.
-     */
     Supplier(const Supplier& other);
-
-    /**
-     * @brief Constructs a supplier with its business information.
-     * @param id Unique supplier identifier.
-     * @param name Supplier business name.
-     * @param cnpj Supplier registry number.
-     * @param contact Contact information.
-     * @param deliveryTerms Delivery conditions offered by the supplier.
-     */
     Supplier(int id, const std::string& name, const std::string& cnpj,
         const std::string& contact, const std::string& deliveryTerms);
 
+public:
     /**
      * @brief Assigns another supplier to this one.
      * @param other Supplier to copy.

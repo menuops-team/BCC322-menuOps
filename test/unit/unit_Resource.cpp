@@ -10,18 +10,19 @@
 #include <string>
 
 #include "Resource.h"
+#include "BurgerFactory.h"
 
 using namespace std;
 
 void UnitResourceTests::unit_Resource_constructor() {
-    const Resource resource(1, "Blend");
+    const Resource resource = BurgerFactory::createResourceValue(1, "Blend");
     assert(resource.id == 1);
     assert(resource.name == "Blend");
 
     // invalid id
     bool thrown = false;
     try {
-        Resource invalid(0, "Blend");
+        Resource invalid = BurgerFactory::createResourceValue(0, "Blend");
     } catch (const invalid_argument&) {
         thrown = true;
     }
@@ -29,7 +30,7 @@ void UnitResourceTests::unit_Resource_constructor() {
 
     thrown = false;
     try {
-        Resource invalid(-5, "Blend");
+        Resource invalid = BurgerFactory::createResourceValue(-5, "Blend");
     } catch (const invalid_argument&) {
         thrown = true;
     }
@@ -38,7 +39,7 @@ void UnitResourceTests::unit_Resource_constructor() {
     // invalid name
     thrown = false;
     try {
-        Resource invalid(1, "");
+        Resource invalid = BurgerFactory::createResourceValue(1, "");
     } catch (const invalid_argument&) {
         thrown = true;
     }
@@ -46,7 +47,7 @@ void UnitResourceTests::unit_Resource_constructor() {
 
     thrown = false;
     try {
-        Resource invalid(1, "   ");
+        Resource invalid = BurgerFactory::createResourceValue(1, "   ");
     } catch (const invalid_argument&) {
         thrown = true;
     }
@@ -54,13 +55,13 @@ void UnitResourceTests::unit_Resource_constructor() {
 }
 
 void UnitResourceTests::unit_Resource_copyConstructor() {
-    const Resource original(2, "Pao");
-    const Resource copied(original);
+    const Resource original = BurgerFactory::createResourceValue(2, "Pao");
+    const Resource copied = BurgerFactory::copyResourceValue(original);
     assert(copied.id == 2);
     assert(copied.name == "Pao");
 
     // the copy is independent from the original
-    Resource modified(original);
+    Resource modified = BurgerFactory::copyResourceValue(original);
     modified.id = 3;
     modified.name = "Tomate";
     assert(original.id == 2);
@@ -68,8 +69,8 @@ void UnitResourceTests::unit_Resource_copyConstructor() {
 }
 
 void UnitResourceTests::unit_Resource_operatorAssignment() {
-    Resource assigned(1, "Blend");
-    const Resource source(2, "Pao");
+    Resource assigned = BurgerFactory::createResourceValue(1, "Blend");
+    const Resource source = BurgerFactory::createResourceValue(2, "Pao");
 
     Resource& result = (assigned = source);
     assert(&result == &assigned);
@@ -85,28 +86,28 @@ void UnitResourceTests::unit_Resource_operatorAssignment() {
 
 void UnitResourceTests::unit_Resource_destructor() {
     {
-        const Resource resource(1, "Blend");
+        const Resource resource = BurgerFactory::createResourceValue(1, "Blend");
         (void)resource;
     }
 
-    Resource* dynamic = new Resource(1, "Blend");
+    Resource* dynamic = BurgerFactory::createResource(1, "Blend");
     delete dynamic;
 }
 
 void UnitResourceTests::unit_Resource_getId() {
-    Resource resource(1, "Blend");
+    Resource resource = BurgerFactory::createResourceValue(1, "Blend");
     resource.id = 7;
     assert(resource.getId() == 7);
 }
 
 void UnitResourceTests::unit_Resource_getName() {
-    Resource resource(1, "Blend");
+    Resource resource = BurgerFactory::createResourceValue(1, "Blend");
     resource.name = "Queijo";
     assert(resource.getName() == "Queijo");
 }
 
 void UnitResourceTests::unit_Resource_setId() {
-    Resource resource(1, "Blend");
+    Resource resource = BurgerFactory::createResourceValue(1, "Blend");
 
     resource.setId(25);
     assert(resource.id == 25);
@@ -132,7 +133,7 @@ void UnitResourceTests::unit_Resource_setId() {
 }
 
 void UnitResourceTests::unit_Resource_setName() {
-    Resource resource(1, "Blend");
+    Resource resource = BurgerFactory::createResourceValue(1, "Blend");
 
     resource.setName("Tomate");
     assert(resource.name == "Tomate");

@@ -1,0 +1,347 @@
+#include "BurgerFactory.h"
+#include "BurgerStore.h"
+#include "ResourceBatchQueryService.h"
+#include "ResourceBatchService.h"
+#include "Shipment.h"
+#include "ShipmentDraft.h"
+#include "SqliteInventoryRepository.h"
+
+#include <sqlite3.h>
+#include <chrono>
+#include <filesystem>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+namespace {
+
+class TemporaryDirectory {
+public:
+    TemporaryDirectory()
+        : path(std::filesystem::temp_directory_path() /
+               ("menuops-sqlite-" + std::to_string(
+                    std::chrono::steady_clock::now().time_since_epoch().count()))) {
+        if (!std::filesystem::create_directory(path)) {
+            throw std::runtime_error("Could not create a temporary test directory.");
+        }
+    }
+
+    ~TemporaryDirectory() {
+        std::error_code error;
+        std::filesystem::remove_all(path, error);
+    }
+
+    const std::filesystem::path path;
+};
+
+void require(bool condition, const char* message) {
+    if (!condition) {
+        throw std::runtime_error(message);
+    }
+}
+
+template <typename Action>
+void requireError(Action action, const char* expectedMessage) {
+    try {
+        action();
+    } catch (const std::exception& error) {
+        if (std::string(error.what()) != expectedMessage) {
+            throw;
+        }
+        return;
+    }
+    throw std::runtime_error(std::string("Expected error: ") + expectedMessage);
+}
+
+void executeTestSql(const std::string& databasePath, const char* sql) {
+    sqlite3* connection = nullptr;
+    const int result = sqlite3_open(databasePath.c_str(), &connection);
+    const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> database(connection, sqlite3_close);
+    require(result == SQLITE_OK, "Could not open the SQLite test fixture.");
+    const int status = sqlite3_exec(database.get(), sql, nullptr, nullptr, nullptr);
+    require(status == SQLITE_OK, sqlite3_errmsg(database.get()));
+}
+
+void testResourcePersistence(const std::string& databasePath) {
+    int resourceId;
+    {
+        SqliteInventoryRepository resources(databasePath);
+        BurgerStore store;
+        ResourceBatchService commands(store, resources);
+        resourceId = commands.createResource("Blend d'Angus");
+        require(!resources.findShelfLife(resourceId), "New resources should have no shelf life.");
+        commands.setShelfLife(resourceId, 7);
+        require(!resources.setShelfLife(resourceId + 1, 7), "An unknown resource was updated.");
+    }
+
+    SqliteInventoryRepository resources(databasePath);
+    BurgerStore store;
+    ResourceBatchService commands(store, resources);
+    ResourceBatchQueryService queries(store, resources);
+
+    const auto resource = resources.findResource(resourceId);
+    require(resource && resource->name == "Blend d'Angus", "Resource was lost after reopening.");
+    require(resources.findShelfLife(resourceId) == 7, "Shelf life was lost after reopening.");
+
+    const auto listed = queries.getResources();
+    require(listed.size() == 1 && listed.front().id == resourceId &&
+            listed.front().name == "Blend d'Angus", "The read service did not list the saved resource.");
+
+    requireError([&] {
+        commands.createResource("Blend d'Angus");
+    }, "Resource already exists.");
+    require(queries.getResources().size() == 1, "The duplicate changed the persisted resource list.");
+    require(commands.createResource("Pão") > resourceId, "A new resource should get a different ID.");
+
+    const int supplierId = commands.createSupplier("Frigorífico", "123", "Contato", "Semanal");
+    ShipmentDraft draft(supplierId, Date(28, 10, 2026));
+    draft.resources.emplace(resourceId, 20.0);
+    const int shipmentId = commands.createShipment(draft);
+    require(commands.acceptShipment(shipmentId, {20.0}), "The shipment was not accepted.");
+    require(commands.openBatches(shipmentId).size() == 1, "The persisted resource did not produce a batch.");
+    const auto batches = queries.getBatches();
+    require(batches.size() == 1 && batches.front().expirationDate == Date(4, 11, 2026),
+            "Batch expiration should use the saved shelf life.");
+}
+
+void testSupplierPersistence(const std::string& databasePath) {
+    executeTestSql(databasePath, R"sql(
+        CREATE TABLE resources (
+            id INTEGER PRIMARY KEY CHECK (id BETWEEN 1 AND 2147483647),
+            name TEXT NOT NULL UNIQUE,
+            shelf_life_days INTEGER
+        );
+        INSERT INTO resources VALUES (7, 'Insumo anterior', 5);
+        PRAGMA user_version = 1;
+    )sql");
+
+    const std::string name = "Frigorífico d'Ouro";
+    const std::string cnpj = "01.234.567/0001-89";
+    const std::string contact = "contato@example.com";
+    const std::string terms = "Entrega às terças";
+    int supplierId;
+    int inactiveId;
+    {
+        SqliteInventoryRepository repository(databasePath);
+        BurgerStore store;
+        ResourceBatchService commands(store, repository);
+        const auto resource = repository.findResource(7);
+        require(resource && resource->name == "Insumo anterior" && repository.findShelfLife(7) == 5,
+                "Opening an earlier database should preserve its resources.");
+        supplierId = commands.createSupplier(name, cnpj, contact, terms);
+        inactiveId = commands.createSupplier("Fornecedor inativo", "02.345.678/0001-90", "", "");
+    }
+    executeTestSql(databasePath, "UPDATE suppliers SET active = 0 WHERE cnpj = '02.345.678/0001-90'");
+
+    SqliteInventoryRepository repository(databasePath);
+    BurgerStore store;
+    ResourceBatchService commands(store, repository);
+    ResourceBatchQueryService queries(store, repository);
+    const auto suppliers = queries.getSuppliers();
+    require(suppliers.size() == 2, "Suppliers should remain listed after reopening the database.");
+    const auto& supplier = suppliers.front();
+    require(supplier.id == supplierId && supplier.name == name && supplier.cnpj == cnpj &&
+            supplier.contact == contact && supplier.deliveryTerms == terms && supplier.active,
+            "The saved supplier fields did not survive reopening.");
+    require(suppliers.back().id == inactiveId && !suppliers.back().active,
+            "The inactive supplier status did not survive reopening.");
+
+    requireError([&] {
+        commands.createSupplier("Outro fornecedor", cnpj, "", "");
+    }, "Supplier already exists.");
+    require(queries.getSuppliers().size() == 2, "The duplicate changed the supplier list.");
+
+    const Date receiptDate(28, 10, 2026);
+    const int shipmentId = commands.createShipment(supplierId, receiptDate);
+    const auto shipments = queries.getShipments();
+    require(shipments.size() == 1 && shipments.front().id == shipmentId &&
+            shipments.front().supplierId == supplierId, "The shipment should use the saved supplier.");
+    requireError([&] {
+        commands.createShipment(inactiveId, receiptDate);
+    }, "Supplier is inactive.");
+    requireError([&] {
+        commands.createShipment(inactiveId + 1, receiptDate);
+    }, "Supplier not found.");
+}
+
+void testShipmentPersistence(const std::string& databasePath) {
+    const Date receiptDate(29, 2, 2024);
+    constexpr double blendPrice = 22.75;
+    constexpr double breadPrice = 3.5;
+    int supplierId, blendId, breadId, shipmentId, emptyShipmentId;
+    {
+        SqliteInventoryRepository repository(databasePath);
+        BurgerStore store;
+        ResourceBatchService commands(store, repository);
+        ResourceBatchQueryService queries(store, repository);
+        supplierId = commands.createSupplier("Frigorífico", "03.456.789/0001-01", "", "Semanal");
+        blendId = commands.createResource("Blend");
+        breadId = commands.createResource("Pão");
+        commands.setShelfLife(blendId, 7);
+        commands.setShelfLife(breadId, 2);
+
+        auto invalid = BurgerFactory::createShipmentDraft(0, supplierId, receiptDate);
+        invalid.addResource(blendId, 20.5);
+        invalid.addResource(breadId + 1, 12.0);
+        requireError([&] { repository.insertShipment(invalid); }, "FOREIGN KEY constraint failed");
+        require(queries.getShipments().empty(),
+                "A failure on the second item should roll back the whole shipment.");
+
+        ShipmentDraft draft(supplierId, receiptDate);
+        draft.resources.emplace(breadId, 12.0);
+        draft.resources.emplace(blendId, 20.5);
+        draft.unitPurchasePrices.emplace(breadId, breadPrice);
+        draft.unitPurchasePrices.emplace(blendId, -1.0);
+        requireError([&] { commands.createShipment(draft); },
+                     "Unit purchase price must be non-negative and finite.");
+        require(queries.getShipments().empty(), "An invalid item price should leave the database unchanged.");
+        draft.unitPurchasePrices.at(blendId) = blendPrice;
+        shipmentId = commands.createShipment(draft);
+        emptyShipmentId = commands.createShipment(supplierId, receiptDate);
+    }
+
+    {
+        SqliteInventoryRepository repository(databasePath);
+        SqliteInventoryRepository concurrentReader(databasePath);
+        BurgerStore store;
+        ResourceBatchService commands(store, repository);
+        ResourceBatchQueryService queries(store, repository);
+        const auto shipments = queries.getShipments();
+        require(shipments.size() == 2, "The shipments were lost after reopening.");
+        const auto& shipment = shipments.front();
+        require(shipment.id == shipmentId && shipment.supplierId == supplierId &&
+                shipment.receiptDate == receiptDate && !shipment.accepted &&
+                shipment.resources.size() == 2 && shipment.resources.at(blendId) == 20.5 &&
+                shipment.resources.at(breadId) == 12.0, "The pending shipment fields were not restored.");
+        require(shipment.unitPurchasePrices.at(blendId) == blendPrice &&
+                shipment.unitPurchasePrices.at(breadId) == breadPrice,
+                "Declared prices should survive reopening before acceptance.");
+        require(shipments.back().id == emptyShipmentId && shipments.back().resources.empty() &&
+                !commands.acceptShipment(emptyShipmentId, {}) &&
+                !repository.saveShipmentAcceptance(emptyShipmentId),
+                "An empty shipment should stay pending.");
+        require(!commands.acceptShipment(shipmentId, {20.0, 12.0}) &&
+                !commands.acceptShipment(shipmentId, {20.5, std::numeric_limits<double>::quiet_NaN()}),
+                "A mismatched measurement should leave the shipment pending.");
+
+        const auto pending = concurrentReader.findShipment(shipmentId);
+        require(pending && !pending->isAccepted(), "The shipment should still be pending.");
+        require(commands.acceptShipment(shipmentId, {20.5, 12.0}), "Acceptance did not succeed.");
+        require(!concurrentReader.saveShipmentAcceptance(shipmentId),
+                "A second connection should not accept the same shipment again.");
+    }
+
+    std::vector<int> batchIds;
+    {
+        SqliteInventoryRepository repository(databasePath);
+        BurgerStore store;
+        ResourceBatchService commands(store, repository);
+        ResourceBatchQueryService queries(store, repository);
+        const auto saved = repository.findShipment(shipmentId);
+        require(saved && saved->isAccepted() && saved->getResources().size() == 2,
+                "Acceptance and the items should survive another restart.");
+        require(!commands.acceptShipment(shipmentId, {20.5, 12.0}),
+                "An accepted shipment should not be accepted again.");
+
+        executeTestSql(databasePath, R"sql(
+            CREATE TRIGGER fail_second_batch BEFORE INSERT ON batches
+            WHEN NEW.resource_id = (SELECT id FROM resources WHERE name = 'Pão')
+            BEGIN
+                SELECT RAISE(ABORT, 'Batch write failed');
+            END;
+        )sql");
+        requireError([&] { commands.openBatches(shipmentId); }, "Batch write failed");
+        require(queries.getBatches().empty(), "The first batch should be rolled back with the second.");
+        executeTestSql(databasePath, "DROP TRIGGER fail_second_batch");
+
+        batchIds = commands.openBatches(shipmentId);
+        require(batchIds.size() == 2 && commands.openBatches(shipmentId).empty(),
+                "An accepted shipment should open all its batches once.");
+    }
+
+    {
+        SqliteInventoryRepository repository(databasePath);
+        BurgerStore store;
+        ResourceBatchService commands(store, repository);
+        ResourceBatchQueryService queries(store, repository);
+        const auto batches = queries.getBatches();
+        require(batches.size() == 2, "Both batches should survive reopening.");
+        const auto& blend = batches.front();
+        const auto& bread = batches.back();
+        require(blend.id == batchIds[0] && blend.resourceId == blendId &&
+                blend.shipmentId == shipmentId && blend.quantity == 20.5 && blend.purchasePrice == blendPrice &&
+                blend.expirationDate == Date(7, 3, 2024) && blend.status == BatchStatus::AVAILABLE,
+                "The blend batch fields were not restored.");
+        require(bread.id == batchIds[1] && bread.resourceId == breadId &&
+                bread.shipmentId == shipmentId && bread.quantity == 12.0 && bread.purchasePrice == breadPrice &&
+                bread.expirationDate == Date(2, 3, 2024) && bread.status == BatchStatus::AVAILABLE,
+                "The bread batch fields were not restored.");
+        require(commands.openBatches(shipmentId).empty() &&
+                repository.insertBatchesForShipment(shipmentId, repository.getBatches()).empty(),
+                "Reopening a shipment should keep the existing batches.");
+
+        const auto priority = queries.getPriorityBatches();
+        require(priority.size() == 2 && priority[0].id == bread.id && priority[1].id == blend.id,
+                "Persisted batches should be prioritized by expiration.");
+        commands.reevaluateBatchStatus(Date(5, 3, 2024));
+    }
+
+    SqliteInventoryRepository repository(databasePath);
+    BurgerStore store;
+    ResourceBatchService commands(store, repository);
+    ResourceBatchQueryService queries(store, repository);
+    const auto batches = queries.getBatches();
+    require(batches.size() == 2 && batches[0].status == BatchStatus::NEAR_EXPIRATION &&
+            batches[1].status == BatchStatus::EXPIRED, "Reevaluated statuses should survive reopening.");
+    const auto commandPriority = commands.getPriorityBatches();
+    const auto queryPriority = queries.getPriorityBatches();
+    require(commandPriority.size() == 1 && commandPriority.front().getId() == batchIds[0] &&
+            queryPriority.size() == 1 && queryPriority.front().id == batchIds[0],
+            "Both services should exclude expired batches from consumption priority.");
+}
+
+void testLegacyShipmentItemPrice(const std::string& databasePath) {
+    int resourceId, shipmentId;
+    {
+        SqliteInventoryRepository repository(databasePath);
+        BurgerStore store;
+        ResourceBatchService commands(store, repository);
+        resourceId = commands.createResource("Blend");
+        commands.setShelfLife(resourceId, 7);
+        const int supplierId = commands.createSupplier("Frigorífico", "123", "", "");
+        ShipmentDraft draft(supplierId, Date(28, 10, 2026));
+        draft.resources.emplace(resourceId, 10.0);
+        shipmentId = commands.createShipment(draft);
+        require(commands.acceptShipment(shipmentId, {10.0}), "Could not create an accepted legacy shipment.");
+    }
+    executeTestSql(databasePath, "ALTER TABLE shipment_items DROP COLUMN unit_purchase_price");
+
+    SqliteInventoryRepository repository(databasePath);
+    BurgerStore store;
+    ResourceBatchService commands(store, repository);
+    const auto shipment = repository.findShipment(shipmentId);
+    require(shipment && shipment->isAccepted() && shipment->getResources().at(resourceId) == 10.0 &&
+            shipment->getUnitPurchasePrice(resourceId) == 0.0,
+            "Existing shipment items should retain their quantities and get a zero price by default.");
+    require(commands.openBatches(shipmentId).size() == 1, "The legacy shipment should still open a batch.");
+    const auto batches = repository.getBatches();
+    require(batches.size() == 1 && batches.front().getPurchasePrice() == 0.0,
+            "A batch opened from a legacy item should use its default price.");
+}
+
+} // namespace
+
+int main() {
+    try {
+        const TemporaryDirectory directory;
+        testResourcePersistence((directory.path / "menuops.sqlite3").u8string());
+        testSupplierPersistence((directory.path / "previous-schema.sqlite3").u8string());
+        testShipmentPersistence((directory.path / "shipments.sqlite3").u8string());
+        testLegacyShipmentItemPrice((directory.path / "previous-item-schema.sqlite3").u8string());
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

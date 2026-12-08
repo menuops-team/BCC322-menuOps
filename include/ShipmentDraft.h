@@ -17,6 +17,7 @@ struct ShipmentDraft {
     int supplierId; ///< Identifier of the supplier for this shipment.
     Date receiptDate; ///< Date when the shipment was received.
     std::map<int, double> resources; ///< Quantities keyed by resource identifier.
+    std::map<int, double> unitPurchasePrices; ///< Price per declared unit, keyed by resource identifier.
 
     /**
      * @brief Creates a shipment draft with its supplier and receipt date.

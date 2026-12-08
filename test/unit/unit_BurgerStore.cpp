@@ -9,18 +9,19 @@
 #include <utility>
 
 #include "BurgerStore.h"
+#include "BurgerFactory.h"
 #include "Date.h"
 #include "Resource.h"
 #include "Shipment.h"
 #include "Supplier.h"
 
 void UnitBurgerStoreTests::populateCollections(BurgerStore& burger) {
-    burger.resourceList.push_back(new Resource(1, "Tomato"));
-    burger.resourceList.push_back(new Resource(2, "Lettuce"));
-    burger.supplierList.push_back(new Supplier(1, "Supplier A", "111", "Contact A", "Terms A"));
-    burger.supplierList.push_back(new Supplier(2, "Supplier B", "222", "Contact B", "Terms B"));
-    burger.shipmentList.push_back(new Shipment(1, 1, Date(1, 1, 2030)));
-    burger.shipmentList.push_back(new Shipment(2, 2, Date(2, 1, 2030)));
+    burger.resourceList.push_back(BurgerFactory::createResource(1, "Tomato"));
+    burger.resourceList.push_back(BurgerFactory::createResource(2, "Lettuce"));
+    burger.supplierList.push_back(BurgerFactory::createSupplier(1, "Supplier A", "111", "Contact A", "Terms A"));
+    burger.supplierList.push_back(BurgerFactory::createSupplier(2, "Supplier B", "222", "Contact B", "Terms B"));
+    burger.shipmentList.push_back(BurgerFactory::createShipment(1, 1, Date(1, 1, 2030)));
+    burger.shipmentList.push_back(BurgerFactory::createShipment(2, 2, Date(2, 1, 2030)));
 }
 
 void UnitBurgerStoreTests::unit_BurgerStore_constructor() {
@@ -33,17 +34,17 @@ void UnitBurgerStoreTests::unit_BurgerStore_constructor() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_destructor() {
     BurgerStore* burger = new BurgerStore;
-    burger->resourceList.push_back(new Resource(1, "Tomato"));
-    burger->supplierList.push_back(new Supplier(1, "Supplier", "123", "Contact", "Terms"));
-    burger->shipmentList.push_back(new Shipment(1, 1, Date(1, 1, 2030)));
+    burger->resourceList.push_back(BurgerFactory::createResource(1, "Tomato"));
+    burger->supplierList.push_back(BurgerFactory::createSupplier(1, "Supplier", "123", "Contact", "Terms"));
+    burger->shipmentList.push_back(BurgerFactory::createShipment(1, 1, Date(1, 1, 2030)));
     delete burger;
 }
 
 void UnitBurgerStoreTests::unit_BurgerStore_copyConstructor() {
     BurgerStore original;
-    original.resourceList.push_back(new Resource(1, "Tomato"));
-    original.supplierList.push_back(new Supplier(2, "Supplier", "123", "Contact", "Terms"));
-    original.shipmentList.push_back(new Shipment(3, 2, Date(1, 1, 2030)));
+    original.resourceList.push_back(BurgerFactory::createResource(1, "Tomato"));
+    original.supplierList.push_back(BurgerFactory::createSupplier(2, "Supplier", "123", "Contact", "Terms"));
+    original.shipmentList.push_back(BurgerFactory::createShipment(3, 2, Date(1, 1, 2030)));
 
     const BurgerStore copied(original);
     assert(copied.resourceList.size() == 1);
@@ -56,9 +57,9 @@ void UnitBurgerStoreTests::unit_BurgerStore_copyConstructor() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_copyAssignment() {
     BurgerStore source;
-    source.resourceList.push_back(new Resource(1, "Tomato"));
-    source.supplierList.push_back(new Supplier(2, "Supplier", "123", "Contact", "Terms"));
-    source.shipmentList.push_back(new Shipment(3, 2, Date(1, 1, 2030)));
+    source.resourceList.push_back(BurgerFactory::createResource(1, "Tomato"));
+    source.supplierList.push_back(BurgerFactory::createSupplier(2, "Supplier", "123", "Contact", "Terms"));
+    source.shipmentList.push_back(BurgerFactory::createShipment(3, 2, Date(1, 1, 2030)));
     BurgerStore assigned;
 
     BurgerStore& result = (assigned = source);
@@ -73,9 +74,9 @@ void UnitBurgerStoreTests::unit_BurgerStore_copyAssignment() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_moveConstructor() {
     BurgerStore source;
-    Resource* resource = new Resource(1, "Tomato");
-    Supplier* supplier = new Supplier(2, "Supplier", "123", "Contact", "Terms");
-    Shipment* shipment = new Shipment(3, 2, Date(1, 1, 2030));
+    Resource* resource = BurgerFactory::createResource(1, "Tomato");
+    Supplier* supplier = BurgerFactory::createSupplier(2, "Supplier", "123", "Contact", "Terms");
+    Shipment* shipment = BurgerFactory::createShipment(3, 2, Date(1, 1, 2030));
     source.resourceList.push_back(resource);
     source.supplierList.push_back(supplier);
     source.shipmentList.push_back(shipment);
@@ -94,9 +95,9 @@ void UnitBurgerStoreTests::unit_BurgerStore_moveConstructor() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_moveAssignment() {
     BurgerStore source;
-    Resource* resource = new Resource(1, "Tomato");
-    Supplier* supplier = new Supplier(2, "Supplier", "123", "Contact", "Terms");
-    Shipment* shipment = new Shipment(3, 2, Date(1, 1, 2030));
+    Resource* resource = BurgerFactory::createResource(1, "Tomato");
+    Supplier* supplier = BurgerFactory::createSupplier(2, "Supplier", "123", "Contact", "Terms");
+    Shipment* shipment = BurgerFactory::createShipment(3, 2, Date(1, 1, 2030));
     source.resourceList.push_back(resource);
     source.supplierList.push_back(supplier);
     source.shipmentList.push_back(shipment);
@@ -117,7 +118,7 @@ void UnitBurgerStoreTests::unit_BurgerStore_moveAssignment() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_addResource() {
     BurgerStore burger;
-    Resource* resource = new Resource(1, "Tomato");
+    Resource* resource = BurgerFactory::createResource(1, "Tomato");
     burger.addResource(resource);
     assert(burger.resourceList.size() == 1);
     assert(burger.resourceList[0] == resource);
@@ -127,7 +128,7 @@ void UnitBurgerStoreTests::unit_BurgerStore_addResource() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_addSupplier() {
     BurgerStore burger;
-    Supplier* supplier = new Supplier(1, "Supplier", "123", "Contact", "Terms");
+    Supplier* supplier = BurgerFactory::createSupplier(1, "Supplier", "123", "Contact", "Terms");
     burger.addSupplier(supplier);
     assert(burger.supplierList.size() == 1);
     assert(burger.supplierList[0] == supplier);
@@ -137,7 +138,7 @@ void UnitBurgerStoreTests::unit_BurgerStore_addSupplier() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_addShipment() {
     BurgerStore burger;
-    Shipment* shipment = new Shipment(1, 1, Date(1, 1, 2030));
+    Shipment* shipment = BurgerFactory::createShipment(1, 1, Date(1, 1, 2030));
     burger.addShipment(shipment);
     assert(burger.shipmentList.size() == 1);
     assert(burger.shipmentList[0] == shipment);
@@ -147,7 +148,7 @@ void UnitBurgerStoreTests::unit_BurgerStore_addShipment() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_searchResource() {
     BurgerStore burger;
-    Resource* resource = new Resource(7, "Tomato");
+    Resource* resource = BurgerFactory::createResource(7, "Tomato");
     burger.resourceList.push_back(resource);
     assert(burger.searchResource(7) == resource);
     assert(burger.searchResource(8) == nullptr);
@@ -155,7 +156,7 @@ void UnitBurgerStoreTests::unit_BurgerStore_searchResource() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_searchSupplier() {
     BurgerStore burger;
-    Supplier* supplier = new Supplier(7, "Supplier", "123", "Contact", "Terms");
+    Supplier* supplier = BurgerFactory::createSupplier(7, "Supplier", "123", "Contact", "Terms");
     burger.supplierList.push_back(supplier);
     assert(burger.searchSupplier(7) == supplier);
     assert(burger.searchSupplier(8) == nullptr);
@@ -163,7 +164,7 @@ void UnitBurgerStoreTests::unit_BurgerStore_searchSupplier() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_searchShipment() {
     BurgerStore burger;
-    Shipment* shipment = new Shipment(7, 1, Date(1, 1, 2030));
+    Shipment* shipment = BurgerFactory::createShipment(7, 1, Date(1, 1, 2030));
     burger.shipmentList.push_back(shipment);
     assert(burger.searchShipment(7) == shipment);
     assert(burger.searchShipment(8) == nullptr);
@@ -171,7 +172,7 @@ void UnitBurgerStoreTests::unit_BurgerStore_searchShipment() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_getResources() {
     BurgerStore burger;
-    Resource* resource = new Resource(1, "Tomato");
+    Resource* resource = BurgerFactory::createResource(1, "Tomato");
     burger.resourceList.push_back(resource);
     const std::vector<Resource*>& resources = burger.getResources();
     assert(&resources == &burger.resourceList);
@@ -181,7 +182,7 @@ void UnitBurgerStoreTests::unit_BurgerStore_getResources() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_getSuppliers() {
     BurgerStore burger;
-    Supplier* supplier = new Supplier(1, "Supplier", "123", "Contact", "Terms");
+    Supplier* supplier = BurgerFactory::createSupplier(1, "Supplier", "123", "Contact", "Terms");
     burger.supplierList.push_back(supplier);
     const std::vector<Supplier*>& suppliers = burger.getSuppliers();
     assert(&suppliers == &burger.supplierList);
@@ -191,7 +192,7 @@ void UnitBurgerStoreTests::unit_BurgerStore_getSuppliers() {
 
 void UnitBurgerStoreTests::unit_BurgerStore_getShipments() {
     BurgerStore burger;
-    Shipment* shipment = new Shipment(1, 1, Date(1, 1, 2030));
+    Shipment* shipment = BurgerFactory::createShipment(1, 1, Date(1, 1, 2030));
     burger.shipmentList.push_back(shipment);
     const std::vector<Shipment*>& shipments = burger.getShipments();
     assert(&shipments == &burger.shipmentList);

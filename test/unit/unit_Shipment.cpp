@@ -10,11 +10,12 @@
 
 #include "Date.h"
 #include "Shipment.h"
+#include "BurgerFactory.h"
 
 using namespace std;
 
 void UnitShipmentTests::unit_Shipment_constructor() {
-    const Shipment shipment(1, 2, Date(25, 11, 2026));
+    const Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     assert(shipment.id == 1);
     assert(shipment.supplierId == 2);
     assert(shipment.receiptDate == Date(25, 11, 2026));
@@ -23,11 +24,11 @@ void UnitShipmentTests::unit_Shipment_constructor() {
 }
 
 void UnitShipmentTests::unit_Shipment_copyConstructor() {
-    Shipment original(1, 2, Date(25, 11, 2026));
+    Shipment original = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     original.accepted = true;
     original.resources[10] = 5.5;
 
-    Shipment copied(original);
+    Shipment copied = BurgerFactory::copyShipmentValue(original);
     assert(copied.id == 1);
     assert(copied.supplierId == 2);
     assert(copied.receiptDate == Date(25, 11, 2026));
@@ -43,10 +44,10 @@ void UnitShipmentTests::unit_Shipment_copyConstructor() {
 }
 
 void UnitShipmentTests::unit_Shipment_operatorAssignment() {
-    Shipment assigned(1, 2, Date(1, 1, 2000));
+    Shipment assigned = BurgerFactory::createShipmentDraft(1, 2, Date(1, 1, 2000));
     assigned.resources[99] = 1.0;
 
-    Shipment source(5, 6, Date(25, 11, 2026));
+    Shipment source = BurgerFactory::createShipmentDraft(5, 6, Date(25, 11, 2026));
     source.accepted = true;
     source.resources[10] = 5.5;
 
@@ -68,34 +69,34 @@ void UnitShipmentTests::unit_Shipment_operatorAssignment() {
 
 void UnitShipmentTests::unit_Shipment_destructor() {
     {
-        const Shipment shipment(1, 2, Date(25, 11, 2026));
+        const Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
         (void)shipment;
     }
 
-    Shipment* dynamic = new Shipment(1, 2, Date(25, 11, 2026));
+    Shipment* dynamic = BurgerFactory::createShipment(1, 2, Date(25, 11, 2026));
     delete dynamic;
 }
 
 void UnitShipmentTests::unit_Shipment_getId() {
-    Shipment shipment(1, 2, Date(25, 11, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     shipment.id = 7;
     assert(shipment.getId() == 7);
 }
 
 void UnitShipmentTests::unit_Shipment_getSupplierId() {
-    Shipment shipment(1, 2, Date(25, 11, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     shipment.supplierId = 8;
     assert(shipment.getSupplierId() == 8);
 }
 
 void UnitShipmentTests::unit_Shipment_getReceiptDate() {
-    Shipment shipment(1, 2, Date(1, 1, 2000));
+    Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(1, 1, 2000));
     shipment.receiptDate = Date(25, 11, 2026);
     assert(shipment.getReceiptDate() == Date(25, 11, 2026));
 }
 
 void UnitShipmentTests::unit_Shipment_isAccepted() {
-    Shipment shipment(1, 2, Date(25, 11, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     shipment.accepted = false;
     assert(!shipment.isAccepted());
 
@@ -104,25 +105,25 @@ void UnitShipmentTests::unit_Shipment_isAccepted() {
 }
 
 void UnitShipmentTests::unit_Shipment_setId() {
-    Shipment shipment(1, 2, Date(25, 11, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     shipment.setId(30);
     assert(shipment.id == 30);
 }
 
 void UnitShipmentTests::unit_Shipment_setSupplierId() {
-    Shipment shipment(1, 2, Date(25, 11, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     shipment.setSupplierId(40);
     assert(shipment.supplierId == 40);
 }
 
 void UnitShipmentTests::unit_Shipment_setReceiptDate() {
-    Shipment shipment(1, 2, Date(1, 1, 2000));
+    Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(1, 1, 2000));
     shipment.setReceiptDate(Date(25, 11, 2026));
     assert(shipment.receiptDate == Date(25, 11, 2026));
 }
 
 void UnitShipmentTests::unit_Shipment_setAccepted() {
-    Shipment shipment(1, 2, Date(25, 11, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
 
     shipment.setAccepted(true);
     assert(shipment.accepted);
@@ -132,7 +133,7 @@ void UnitShipmentTests::unit_Shipment_setAccepted() {
 }
 
 void UnitShipmentTests::unit_Shipment_addResource() {
-    Shipment shipment(1, 2, Date(25, 11, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
 
     shipment.addResource(10, 5.5);
     assert(shipment.resources.size() == 1);
@@ -150,7 +151,7 @@ void UnitShipmentTests::unit_Shipment_addResource() {
 }
 
 void UnitShipmentTests::unit_Shipment_removeResource() {
-    Shipment shipment(1, 2, Date(25, 11, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     shipment.resources[10] = 5.5;
     shipment.resources[20] = 3.0;
 
@@ -169,7 +170,7 @@ void UnitShipmentTests::unit_Shipment_removeResource() {
 }
 
 void UnitShipmentTests::unit_Shipment_getResources() {
-    Shipment shipment(1, 2, Date(25, 11, 2026));
+    Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     assert(shipment.getResources().empty());
 
     shipment.resources[10] = 5.5;

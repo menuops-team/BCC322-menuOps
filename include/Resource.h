@@ -15,26 +15,15 @@
  */
 class Resource : public IResource {
     friend class UnitResourceTests; ///< Lets the unit tests inspect private state.
+    friend class BurgerFactory;
 private:
     int id;
     std::string name;
 
-public:
-    Resource() = delete; ///< Prevents empty construction.
-
-    /**
-     * @brief Copy constructor.
-     * @param other Resource to copy from.
-     */
     Resource(const Resource& other);
-
-    /**
-     * @brief Constructs a resource with identifier and name.
-     * @param id Unique resource identifier.
-     * @param name Human-readable resource name.
-     */
     Resource(int id, const std::string& name);
 
+public:
     /**
      * @brief Assigns another resource to this one.
      * @param other Resource to copy.

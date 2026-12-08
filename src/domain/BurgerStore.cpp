@@ -4,6 +4,7 @@
  */
 
 #include "BurgerStore.h"
+#include "BurgerFactory.h"
 #include "Resource.h"
 #include "Supplier.h"
 #include "Shipment.h"
@@ -72,19 +73,19 @@ BurgerStore::BurgerStore(const BurgerStore& other) : generalInventory(other.gene
         vector<Resource*>::const_iterator resourceIt;
         for (resourceIt = other.resourceList.begin();
              resourceIt != other.resourceList.end(); ++resourceIt) {
-            resourceList.push_back(new Resource(**resourceIt));
+            resourceList.push_back(BurgerFactory::copyResource(**resourceIt));
         }
 
         vector<Supplier*>::const_iterator supplierIt;
         for (supplierIt = other.supplierList.begin();
              supplierIt != other.supplierList.end(); ++supplierIt) {
-            supplierList.push_back(new Supplier(**supplierIt));
+            supplierList.push_back(BurgerFactory::copySupplier(**supplierIt));
         }
 
         vector<Shipment*>::const_iterator shipmentIt;
         for (shipmentIt = other.shipmentList.begin();
              shipmentIt != other.shipmentList.end(); ++shipmentIt) {
-            shipmentList.push_back(new Shipment(**shipmentIt));
+            shipmentList.push_back(BurgerFactory::copyShipment(**shipmentIt));
         }
     }
     catch (...) {

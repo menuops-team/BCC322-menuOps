@@ -17,30 +17,19 @@
  */
 class Shipment : public IShipment {
     friend class UnitShipmentTests; ///< Lets the unit tests inspect private state.
+    friend class BurgerFactory;
 private:
     int id;
     int supplierId;
     Date receiptDate;
     bool accepted;
     std::map<int, double> resources;
+    std::map<int, double> unitPurchasePrices;
 
-public:
-    Shipment() = delete;
-
-    /**
-     * @brief Copy constructor.
-     * @param other Shipment to copy from.
-     */
     Shipment(const Shipment& other);
-
-    /**
-     * @brief Constructs a shipment with its basic metadata.
-     * @param id Unique shipment identifier.
-     * @param supplierId Identifier of the supplier responsible for the shipment.
-     * @param receiptDate Date of receipt.
-     */
     Shipment(int id, int supplierId, const Date& receiptDate);
 
+public:
     /**
      * @brief Assigns another shipment to this one.
      * @param other Shipment to copy.
@@ -120,6 +109,14 @@ public:
      * @return Read-only map of resource identifiers to quantities.
      */
     const std::map<int, double>& getResources() const;
+
+    /** Sets the price per declared unit for a resource already in the shipment. */
+    void setUnitPurchasePrice(int resourceId, double price);
+
+    /** Returns the recorded unit price, or zero for an item without a recorded price. */
+    double getUnitPurchasePrice(int resourceId) const;
+
+    const std::map<int, double>& getUnitPurchasePrices() const;
 
     /**
      * @brief Checks whether the shipment is awaiting inspection and contains resources.

@@ -51,7 +51,7 @@ cmake -S . -B build-core -DMENUOPS_BUILD_DESKTOP=OFF
 cmake --build build-core --target menuops_core
 ```
 
-O código está separado em `src/presentation/qt/`, `src/domain/`, `src/application/` e `src/persistence/`. `app/main.cpp` compõe os serviços e injeta as portas de comando e consulta na janela. A interface permite cadastrar recursos e fornecedores, registrar e conferir remessas, configurar validades e consultar/priorizar lotes. O SQLite guarda insumos e suas validades, fornecedores e remessas com os itens declarados e o estado do aceite. O aplicativo cria `menuops.sqlite3` na pasta local de dados do MenuOps (normalmente `~/.local/share/MenuOps/` no Linux) e garante as tabelas do [esquema inicial](db/migrations/001_create_schema.sql) ao abrir o banco. Os lotes são mantidos em memória. A Visão geral permanece como espaço reservado.
+O código está separado em `src/presentation/qt/`, `src/domain/`, `src/application/` e `src/persistence/`. `app/main.cpp` compõe os serviços e injeta as portas de comando e consulta na janela. A interface permite cadastrar recursos e fornecedores, registrar e conferir remessas, configurar validades e consultar/priorizar lotes. O SQLite guarda insumos e suas validades, fornecedores, remessas com os itens e o aceite, e lotes com quantidade, preço, validade e situação. Os lotes abertos pelo fluxo atual registram preço de compra provisório de zero. O aplicativo cria `menuops.sqlite3` na pasta local de dados do MenuOps (normalmente `~/.local/share/MenuOps/` no Linux) e garante as tabelas do [esquema inicial](db/migrations/001_create_schema.sql) ao abrir o banco. A Visão geral permanece como espaço reservado.
 
 ## Exemplo de uso
 

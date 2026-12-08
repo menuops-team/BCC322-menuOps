@@ -28,6 +28,11 @@ public:
     std::vector<ShipmentView> getShipments() const override;
     bool saveShipmentAcceptance(int shipmentId) override;
 
+    bool hasBatchesForShipment(int shipmentId) const override;
+    std::vector<int> insertBatchesForShipment(int shipmentId, const std::vector<Batch>& batches) override;
+    std::vector<Batch> getBatches() const override;
+    void saveBatchStatuses(const std::vector<Batch>& batches) override;
+
 private:
     struct CloseDatabase {
         void operator()(sqlite3* connection) const noexcept;

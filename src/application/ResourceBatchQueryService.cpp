@@ -56,7 +56,8 @@ std::vector<ShipmentView> ResourceBatchQueryService::getShipments() const {
 
 std::vector<BatchView> ResourceBatchQueryService::getBatches() const {
     std::vector<BatchView> result;
-    const std::vector<Batch>& batches = store_.getInventory().getBatches();
+    const auto saved = inventoryRepository_ ? inventoryRepository_->getBatches() : std::vector<Batch>{};
+    const auto& batches = inventoryRepository_ ? saved : store_.getInventory().getBatches();
     for (const Batch& batch : batches) {
         result.push_back({batch.getId(), batch.getResourceId(), batch.getShipmentId(),
                           batch.getQuantity(), batch.getPurchasePrice(),
@@ -67,7 +68,8 @@ std::vector<BatchView> ResourceBatchQueryService::getBatches() const {
 
 std::vector<BatchView> ResourceBatchQueryService::getPriorityBatches() const {
     std::vector<Batch> batches;
-    const std::vector<Batch>& allBatches = store_.getInventory().getBatches();
+    const auto saved = inventoryRepository_ ? inventoryRepository_->getBatches() : std::vector<Batch>{};
+    const auto& allBatches = inventoryRepository_ ? saved : store_.getInventory().getBatches();
     for (const Batch& batch : allBatches) {
         if (batch.isUsable()) batches.push_back(batch);
     }

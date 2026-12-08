@@ -120,7 +120,7 @@ SupplierView readSupplier(sqlite3_stmt* statement) {
             readText(statement, 3), readText(statement, 4), sqlite3_column_int(statement, 5) != 0};
 }
 
-std::string formatReceiptDate(const Date& date) {
+std::string formatDate(const Date& date) {
     std::ostringstream value;
     value.imbue(std::locale::classic());
     value << std::setfill('0') << std::setw(4) << date.getYear()
@@ -128,19 +128,19 @@ std::string formatReceiptDate(const Date& date) {
     return value.str();
 }
 
-Date readReceiptDate(sqlite3_stmt* statement) {
-    std::istringstream value(readText(statement, 2));
+Date readDate(sqlite3_stmt* statement, int column) {
+    std::istringstream value(readText(statement, column));
     value.imbue(std::locale::classic());
     int year, month, day;
     char yearSeparator, monthSeparator;
     if (!(value >> std::noskipws >> year >> yearSeparator >> month >> monthSeparator >> day) ||
         yearSeparator != '-' || monthSeparator != '-' || value.peek() != std::char_traits<char>::eof()) {
-        throw std::runtime_error("Invalid stored receipt date.");
+        throw std::runtime_error("Invalid stored date.");
     }
 
     const Date date(day, month, year);
     if (!date.isValid()) {
-        throw std::runtime_error("Invalid stored receipt date.");
+        throw std::runtime_error("Invalid stored date.");
     }
     return date;
 }
@@ -155,7 +155,7 @@ std::vector<ShipmentView> readShipments(sqlite3* database, sqlite3_stmt* stateme
     while (result == SQLITE_ROW) {
         const int shipmentId = sqlite3_column_int(statement, 0);
         if (shipments.empty() || shipments.back().id != shipmentId) {
-            shipments.push_back({shipmentId, sqlite3_column_int(statement, 1), readReceiptDate(statement),
+            shipments.push_back({shipmentId, sqlite3_column_int(statement, 1), readDate(statement, 2),
                                  sqlite3_column_int(statement, 3) != 0, {}});
         }
         if (sqlite3_column_type(statement, 4) != SQLITE_NULL) {
@@ -166,6 +166,13 @@ std::vector<ShipmentView> readShipments(sqlite3* database, sqlite3_stmt* stateme
     }
     checkResult(database, result, SQLITE_DONE);
     return shipments;
+}
+
+bool shipmentHasBatches(sqlite3* database, int shipmentId) {
+    const auto statement = prepare(database, "SELECT EXISTS(SELECT 1 FROM batches WHERE shipment_id = ?)");
+    checkResult(database, sqlite3_bind_int(statement.get(), 1, shipmentId));
+    checkResult(database, sqlite3_step(statement.get()), SQLITE_ROW);
+    return sqlite3_column_int(statement.get(), 0) != 0;
 }
 
 } // namespace
@@ -297,7 +304,7 @@ int SqliteInventoryRepository::insertShipment(const Shipment& shipment) {
     const auto statement = prepare(database,
         "INSERT INTO shipments(supplier_id, receipt_date, accepted) VALUES (?, ?, ?) RETURNING id");
     checkResult(database, sqlite3_bind_int(statement.get(), 1, shipment.getSupplierId()));
-    bindText(database, statement.get(), 2, formatReceiptDate(shipment.getReceiptDate()));
+    bindText(database, statement.get(), 2, formatDate(shipment.getReceiptDate()));
     checkResult(database, sqlite3_bind_int(statement.get(), 3, shipment.isAccepted()));
     const int shipmentId = insertAndGetId(database, statement.get());
 
@@ -355,4 +362,99 @@ bool SqliteInventoryRepository::saveShipmentAcceptance(int shipmentId) {
     )sql");
     checkResult(database, sqlite3_bind_int(statement.get(), 1, shipmentId));
     return updateReturnedRow(database, statement.get());
+}
+
+bool SqliteInventoryRepository::hasBatchesForShipment(int shipmentId) const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return shipmentHasBatches(database_.get(), shipmentId);
+}
+
+std::vector<int> SqliteInventoryRepository::insertBatchesForShipment(
+    int shipmentId, const std::vector<Batch>& batches
+) {
+    if (batches.empty()) return {};
+
+    const std::lock_guard<std::mutex> lock(mutex_);
+    sqlite3* database = database_.get();
+    WriteTransaction transaction(database);
+    if (shipmentHasBatches(database, shipmentId)) return {};
+
+    {
+        const auto count = prepare(database, R"sql(
+            SELECT COUNT(*) FROM shipment_items i
+            JOIN shipments s ON s.id = i.shipment_id
+            WHERE s.id = ? AND s.accepted = 1
+        )sql");
+        checkResult(database, sqlite3_bind_int(count.get(), 1, shipmentId));
+        checkResult(database, sqlite3_step(count.get()), SQLITE_ROW);
+        if (sqlite3_column_int64(count.get(), 0) != static_cast<sqlite3_int64>(batches.size())) {
+            throw std::invalid_argument("Expected one batch per item in an accepted shipment.");
+        }
+    }
+
+    const auto insert = prepare(database, R"sql(
+        INSERT INTO batches(shipment_id, resource_id, quantity, purchase_price, expiration_date, status)
+        VALUES (?, ?, ?, ?, ?, ?) RETURNING id
+    )sql");
+    checkResult(database, sqlite3_bind_int(insert.get(), 1, shipmentId));
+
+    std::vector<int> ids;
+    ids.reserve(batches.size());
+    for (const Batch& batch : batches) {
+        if (batch.getShipmentId() != shipmentId) {
+            throw std::invalid_argument("Batch shipment does not match.");
+        }
+        checkResult(database, sqlite3_bind_int(insert.get(), 2, batch.getResourceId()));
+        checkResult(database, sqlite3_bind_double(insert.get(), 3, batch.getQuantity()));
+        checkResult(database, sqlite3_bind_double(insert.get(), 4, batch.getPurchasePrice()));
+        bindText(database, insert.get(), 5, formatDate(batch.getExpirationDate()));
+        checkResult(database, sqlite3_bind_int(insert.get(), 6, static_cast<int>(batch.getStatus())));
+        ids.push_back(insertAndGetId(database, insert.get()));
+        checkResult(database, sqlite3_reset(insert.get()));
+    }
+
+    transaction.commit();
+    return ids;
+}
+
+std::vector<Batch> SqliteInventoryRepository::getBatches() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    sqlite3* database = database_.get();
+    const auto statement = prepare(database, R"sql(
+        SELECT id, resource_id, shipment_id, quantity, purchase_price, expiration_date, status
+        FROM batches ORDER BY id
+    )sql");
+
+    std::vector<Batch> batches;
+    auto* row = statement.get();
+    int result = sqlite3_step(row);
+    while (result == SQLITE_ROW) {
+        batches.emplace_back(sqlite3_column_int(row, 0), sqlite3_column_int(row, 1),
+                             sqlite3_column_int(row, 2), sqlite3_column_double(row, 3),
+                             sqlite3_column_double(row, 4), readDate(row, 5),
+                             static_cast<BatchStatus>(sqlite3_column_int(row, 6)));
+        result = sqlite3_step(row);
+    }
+    checkResult(database, result, SQLITE_DONE);
+    return batches;
+}
+
+void SqliteInventoryRepository::saveBatchStatuses(const std::vector<Batch>& batches) {
+    if (batches.empty()) return;
+
+    const std::lock_guard<std::mutex> lock(mutex_);
+    sqlite3* database = database_.get();
+    WriteTransaction transaction(database);
+    const auto update = prepare(database, "UPDATE batches SET status = ? WHERE id = ? RETURNING id");
+
+    for (const Batch& batch : batches) {
+        checkResult(database, sqlite3_bind_int(update.get(), 1, static_cast<int>(batch.getStatus())));
+        checkResult(database, sqlite3_bind_int(update.get(), 2, batch.getId()));
+        if (!updateReturnedRow(database, update.get())) {
+            throw std::runtime_error("Batch not found.");
+        }
+        checkResult(database, sqlite3_reset(update.get()));
+    }
+
+    transaction.commit();
 }

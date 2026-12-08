@@ -11,10 +11,10 @@
  * @brief Indicates the current condition of a batch in inventory.
  */
 enum class BatchStatus {
-    AVAILABLE,          ///< Batch is valid and available for use.
-    NEAR_EXPIRATION,    ///< Batch is close to expiry and should be prioritized.
-    EXPIRED,            ///< Batch has already expired.
-    DEPLETED            ///< Batch has no remaining quantity.
+    AVAILABLE = 0,          ///< Batch is valid and available for use.
+    NEAR_EXPIRATION = 1,    ///< Batch is close to expiry and should be prioritized.
+    EXPIRED = 2,            ///< Batch has already expired.
+    DEPLETED = 3            ///< Batch has no remaining quantity.
 };
 
 #endif

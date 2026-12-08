@@ -6,11 +6,12 @@
 #include <string>
 #include <vector>
 
+#include "Batch.h"
 #include "ResourceBatchViews.h"
 
 class Shipment;
 
-/** Persistence operations for catalogs and incoming shipments. */
+/** Persistence operations for catalogs, incoming shipments, and inventory. */
 class IInventoryRepository {
 public:
     virtual ~IInventoryRepository() = default;
@@ -30,6 +31,11 @@ public:
     virtual std::unique_ptr<Shipment> findShipment(int shipmentId) const = 0;
     virtual std::vector<ShipmentView> getShipments() const = 0;
     virtual bool saveShipmentAcceptance(int shipmentId) = 0;
+
+    virtual bool hasBatchesForShipment(int shipmentId) const = 0;
+    virtual std::vector<int> insertBatchesForShipment(int shipmentId, const std::vector<Batch>& batches) = 0;
+    virtual std::vector<Batch> getBatches() const = 0;
+    virtual void saveBatchStatuses(const std::vector<Batch>& batches) = 0;
 };
 
 #endif

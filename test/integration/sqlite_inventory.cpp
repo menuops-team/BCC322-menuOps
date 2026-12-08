@@ -222,17 +222,73 @@ void testShipmentPersistence(const std::string& databasePath) {
                 "A second connection should not accept the same shipment again.");
     }
 
+    std::vector<int> batchIds;
+    {
+        SqliteInventoryRepository repository(databasePath);
+        BurgerStore store;
+        ResourceBatchService commands(store, repository);
+        ResourceBatchQueryService queries(store, repository);
+        const auto saved = repository.findShipment(shipmentId);
+        require(saved && saved->isAccepted() && saved->getResources().size() == 2,
+                "Acceptance and the items should survive another restart.");
+        require(!commands.acceptShipment(shipmentId, {20.5, 12.0}),
+                "An accepted shipment should not be accepted again.");
+
+        executeTestSql(databasePath, R"sql(
+            CREATE TRIGGER fail_second_batch BEFORE INSERT ON batches
+            WHEN NEW.resource_id = (SELECT id FROM resources WHERE name = 'Pão')
+            BEGIN
+                SELECT RAISE(ABORT, 'Batch write failed');
+            END;
+        )sql");
+        requireError([&] { commands.openBatches(shipmentId); }, "Batch write failed");
+        require(queries.getBatches().empty(), "The first batch should be rolled back with the second.");
+        executeTestSql(databasePath, "DROP TRIGGER fail_second_batch");
+
+        batchIds = commands.openBatches(shipmentId);
+        require(batchIds.size() == 2 && commands.openBatches(shipmentId).empty(),
+                "An accepted shipment should open all its batches once.");
+    }
+
+    {
+        SqliteInventoryRepository repository(databasePath);
+        BurgerStore store;
+        ResourceBatchService commands(store, repository);
+        ResourceBatchQueryService queries(store, repository);
+        const auto batches = queries.getBatches();
+        require(batches.size() == 2, "Both batches should survive reopening.");
+        const auto& blend = batches.front();
+        const auto& bread = batches.back();
+        require(blend.id == batchIds[0] && blend.resourceId == blendId &&
+                blend.shipmentId == shipmentId && blend.quantity == 20.5 && blend.purchasePrice == 0.0 &&
+                blend.expirationDate == Date(7, 3, 2024) && blend.status == BatchStatus::AVAILABLE,
+                "The blend batch fields were not restored.");
+        require(bread.id == batchIds[1] && bread.resourceId == breadId &&
+                bread.shipmentId == shipmentId && bread.quantity == 12.0 && bread.purchasePrice == 0.0 &&
+                bread.expirationDate == Date(2, 3, 2024) && bread.status == BatchStatus::AVAILABLE,
+                "The bread batch fields were not restored.");
+        require(commands.openBatches(shipmentId).empty() &&
+                repository.insertBatchesForShipment(shipmentId, repository.getBatches()).empty(),
+                "Reopening a shipment should keep the existing batches.");
+
+        const auto priority = queries.getPriorityBatches();
+        require(priority.size() == 2 && priority[0].id == bread.id && priority[1].id == blend.id,
+                "Persisted batches should be prioritized by expiration.");
+        commands.reevaluateBatchStatus(Date(5, 3, 2024));
+    }
+
     SqliteInventoryRepository repository(databasePath);
     BurgerStore store;
     ResourceBatchService commands(store, repository);
-    const auto saved = repository.findShipment(shipmentId);
-    require(saved && saved->isAccepted() && saved->getResources().size() == 2,
-            "Acceptance and the items should survive another restart.");
-    require(!commands.acceptShipment(shipmentId, {20.5, 12.0}),
-            "An accepted shipment should not be accepted again.");
-    require(commands.openBatches(shipmentId).size() == 2 &&
-            commands.openBatches(shipmentId).empty(),
-            "The accepted shipment should still open its batches through the service.");
+    ResourceBatchQueryService queries(store, repository);
+    const auto batches = queries.getBatches();
+    require(batches.size() == 2 && batches[0].status == BatchStatus::NEAR_EXPIRATION &&
+            batches[1].status == BatchStatus::EXPIRED, "Reevaluated statuses should survive reopening.");
+    const auto commandPriority = commands.getPriorityBatches();
+    const auto queryPriority = queries.getPriorityBatches();
+    require(commandPriority.size() == 1 && commandPriority.front().getId() == batchIds[0] &&
+            queryPriority.size() == 1 && queryPriority.front().id == batchIds[0],
+            "Both services should exclude expired batches from consumption priority.");
 }
 
 } // namespace

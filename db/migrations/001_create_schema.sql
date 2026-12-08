@@ -26,3 +26,15 @@ CREATE TABLE IF NOT EXISTS shipment_items (
     quantity REAL NOT NULL CHECK (quantity > 0 AND quantity <= 1.7976931348623157e308),
     PRIMARY KEY (shipment_id, resource_id)
 );
+
+CREATE TABLE IF NOT EXISTS batches (
+    id INTEGER PRIMARY KEY CHECK (id BETWEEN 1 AND 2147483647),
+    shipment_id INTEGER NOT NULL,
+    resource_id INTEGER NOT NULL,
+    quantity REAL NOT NULL CHECK (quantity > 0 AND quantity <= 1.7976931348623157e308),
+    purchase_price REAL NOT NULL CHECK (purchase_price >= 0 AND purchase_price <= 1.7976931348623157e308),
+    expiration_date TEXT NOT NULL,
+    status INTEGER NOT NULL CHECK (status IN (0, 1, 2, 3)),
+    UNIQUE (shipment_id, resource_id),
+    FOREIGN KEY (shipment_id, resource_id) REFERENCES shipment_items(shipment_id, resource_id)
+);

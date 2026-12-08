@@ -82,6 +82,15 @@ long daysBetween(const Date& from, const Date& to) {
            daysFromCivil(from.getYear(), from.getMonth(), from.getDay());
 }
 
+BatchStatus statusForDate(const Batch& batch, const Date& today) {
+    if (batch.getQuantity() <= 0.0) return BatchStatus::DEPLETED;
+
+    const long daysLeft = daysBetween(today, batch.getExpirationDate());
+    if (daysLeft < 0) return BatchStatus::EXPIRED;
+    if (daysLeft <= NEAR_EXPIRATION_DAYS) return BatchStatus::NEAR_EXPIRATION;
+    return BatchStatus::AVAILABLE;
+}
+
 /**
  * @brief Calculates the next identifier after the largest identifier in a collection.
  * @tparam T Type of the pointed-to entities.
@@ -285,10 +294,13 @@ std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
         throw std::runtime_error("Shipment has not been accepted.");
     }
 
-    const std::vector<Batch>& existing = burgerStore.getInventory().getBatches();
-    std::vector<Batch>::const_iterator bit;
-    for (bit = existing.begin(); bit != existing.end(); ++bit) {
-        if (bit->getShipmentId() == shipmentId) return ids;
+    if (inventoryRepository) {
+        if (inventoryRepository->hasBatchesForShipment(shipmentId)) return ids;
+    } else {
+        const auto& existing = burgerStore.getInventory().getBatches();
+        if (std::any_of(existing.begin(), existing.end(), [shipmentId](const Batch& batch) {
+                return batch.getShipmentId() == shipmentId;
+            })) return ids;
     }
 
     const std::map<int, double>& items = shipment->getResources();
@@ -313,6 +325,10 @@ std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
                              UNKNOWN_PURCHASE_PRICE, addDays(receipt, *shelfLife),
                              BatchStatus::AVAILABLE);
         ++shelfLife;
+    }
+
+    if (inventoryRepository) {
+        return inventoryRepository->insertBatchesForShipment(shipmentId, created);
     }
 
     Inventory& inventory = burgerStore.getInventory();
@@ -349,26 +365,20 @@ void ResourceBatchService::setShelfLife(int resourceId, int days) {
 void ResourceBatchService::reevaluateBatchStatus(const Date& today) {
     if (!today.isValid()) return;
 
-    std::vector<Batch>& batches = burgerStore.getInventory().getBatches();
-    std::vector<Batch>::iterator it;
-    for (it = batches.begin(); it != batches.end(); ++it) {
-        const long daysLeft = daysBetween(today, it->getExpirationDate());
-
-        if (it->getQuantity() <= 0.0) {
-            it->setStatus(BatchStatus::DEPLETED);
-        } else if (daysLeft < 0) {
-            it->setStatus(BatchStatus::EXPIRED);
-        } else if (daysLeft <= NEAR_EXPIRATION_DAYS) {
-            it->setStatus(BatchStatus::NEAR_EXPIRATION);
-        } else {
-            it->setStatus(BatchStatus::AVAILABLE);
-        }
+    auto saved = inventoryRepository ? inventoryRepository->getBatches() : std::vector<Batch>{};
+    auto& batches = inventoryRepository ? saved : burgerStore.getInventory().getBatches();
+    for (Batch& batch : batches) {
+        batch.setStatus(statusForDate(batch, today));
+    }
+    if (inventoryRepository) {
+        inventoryRepository->saveBatchStatuses(batches);
     }
 }
 
 /** @details Sorts usable batches by expiration date, then by identifier to break ties. */
 std::vector<Batch> ResourceBatchService::getPriorityBatches() const {
-    const std::vector<Batch>& all = burgerStore.getInventory().getBatches();
+    const auto saved = inventoryRepository ? inventoryRepository->getBatches() : std::vector<Batch>{};
+    const auto& all = inventoryRepository ? saved : burgerStore.getInventory().getBatches();
 
     std::vector<Batch> result;
     std::back_insert_iterator<std::vector<Batch> > out(result);

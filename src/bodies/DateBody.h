@@ -7,6 +7,12 @@ struct DateBody : public Body {
     int day;
     int month;
     int year;
+
+    void copyFrom(const DateBody& other) {
+        day = other.day;
+        month = other.month;
+        year = other.year;
+    }
 };
 
 #endif

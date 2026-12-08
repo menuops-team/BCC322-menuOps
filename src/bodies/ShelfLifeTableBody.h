@@ -6,6 +6,10 @@
 
 struct ShelfLifeTableBody : public Body {
     std::map<int, int> shelfLifeDays;
+
+    void copyFrom(const ShelfLifeTableBody& other) {
+        shelfLifeDays = other.shelfLifeDays;
+    }
 };
 
 #endif

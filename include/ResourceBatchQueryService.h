@@ -10,7 +10,7 @@ class IInventoryRepository;
 #include "HandleBody.h"
 struct ResourceBatchQueryServiceBody;
 
-class ResourceBatchQueryService final : public IResourceBatchQueries {
+class ResourceBatchQueryService final : public IResourceBatchQueries, public Handle<ResourceBatchQueryServiceBody> {
 public:
     explicit ResourceBatchQueryService(const BurgerStore& store);
     ResourceBatchQueryService(const BurgerStore& store, const IInventoryRepository& repository);
@@ -25,8 +25,6 @@ public:
     ResourceBatchQueryService& operator=(const ResourceBatchQueryService&) = delete;
     ~ResourceBatchQueryService() override;
 
-private:
-    Handle<ResourceBatchQueryServiceBody> pImpl_;
 };
 
 #endif

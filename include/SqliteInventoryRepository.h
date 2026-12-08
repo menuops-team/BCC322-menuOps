@@ -8,7 +8,7 @@
 #include "HandleBody.h"
 struct SqliteInventoryRepositoryBody;
 
-class SqliteInventoryRepository final : public IInventoryRepository {
+class SqliteInventoryRepository final : public IInventoryRepository, public Handle<SqliteInventoryRepositoryBody> {
 public:
     explicit SqliteInventoryRepository(const std::string& databasePath);
     SqliteInventoryRepository(const SqliteInventoryRepository&) = delete;
@@ -36,8 +36,6 @@ public:
     std::vector<Batch> getBatches() const override;
     void saveBatchStatuses(const std::vector<Batch>& batches) override;
 
-private:
-    Handle<SqliteInventoryRepositoryBody> pImpl_;
 };
 
 #endif

@@ -15,7 +15,7 @@ struct ShelfLifeTableBody;
  * @class ShelfLifeTable
  * @brief Stores the shelf-life period associated with each resource identifier.
  */
-class ShelfLifeTable {
+class ShelfLifeTable : public Handle<ShelfLifeTableBody> {
     friend class UnitShelfLifeTableTests;
 private:
 
@@ -76,8 +76,6 @@ public:
      */
     void clear();
 
-private:
-    Handle<ShelfLifeTableBody> pImpl_;
 };
 
 #endif

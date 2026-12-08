@@ -1,57 +1,96 @@
-/** @file HandleBody.h  @brief Idioma Handle-Body (Bridge) com contagem de referencias. */
-#ifndef HANDLEBODY_H
-#define HANDLEBODY_H
+/*!
+ \file Bridge.h
+ \brief The classes Handle and Body implements "bridge" design pattern (also known as 
+	"handle/body idiom").The class Body was implemented based on the class teCounted
+	writed by Ricardo Cartaxo and Gilberto Câmara and founded in the geographic library TerraLib.
+ \author Prof. Tiago Garcia de Senna Carneiro - UFOP, MG, Brazil
+*/
 
-#include <type_traits>
+#if ! defined( HANDLE_BODY )
+#define HANDLE_BODY
 
-/** Base das implementacoes: conta quantos handles usam o corpo. Nao e thread-safe. */
-class Body {
-public:
-    Body() = default;
-    Body(const Body&) {}                       // um clone comeca sem referencias
-    Body& operator=(const Body&) = delete;
-    void attach() { ++refs_; }
-    void detach() { if (--refs_ == 0) delete this; }
-    unsigned refCount() const { return refs_; }
+/** 
+ * \brief
+ *
+ * The classes Handle and Body implements the "bridge" design pattern (also known as
+ * "handle/body idiom").
+ * 
+ */
+template <class T> 
+class Handle
+{
+
+public:	
+
+	/// constructor
+	Handle( ){  
+		pImpl_ = new T; 
+        pImpl_->attach();  
+	}
+	
+	/// Destructor
+	virtual ~Handle(){ pImpl_->detach(); 	}
+
+	/// copy constructor 
+	Handle( const Handle& hd ):pImpl_( hd.pImpl_ ) { pImpl_->attach();  }
+
+	/// assignment operator
+	Handle<T>& operator=( const Handle& hd) {
+		if (  this != &hd )
+		{
+			hd.pImpl_->attach();
+			pImpl_->detach();	
+			pImpl_  = hd.pImpl_;
+		}
+		return *this;
+	}
 protected:
-    virtual ~Body() = default;
-private:
-    unsigned refs_ = 0;
+
+	/// referência para a implementação
+	T *pImpl_; 
 };
 
 /**
- * Ponteiro do handle para o corpo. Copias compartilham o corpo; um acesso
- * nao-const a um corpo copiavel e compartilhado clona antes (copy-on-write).
+ * \brief
+ * 
+ * The class Implementation was implemented based on the class teCounted writed by Ricardo Cartaxo 
+ * and Gilberto Câmara and founded in the geographic library TerraLib.
  */
-template <class T>
-class Handle {
-public:
-    explicit Handle(T* body) : body_(body) { body_->attach(); }
-    Handle(const Handle& other) : body_(other.body_) { body_->attach(); }
-    Handle& operator=(const Handle& other) {
-        other.body_->attach();                 // antes do detach: seguro em a = a
-        body_->detach();
-        body_ = other.body_;
-        return *this;
-    }
-    ~Handle() { body_->detach(); }
 
-    const T* operator->() const { return body_; }
-    T* operator->() {
-        if constexpr (std::is_copy_constructible_v<T>) {
-            if (body_->refCount() > 1) {
-                T* clone = new T(*body_);
-                clone->attach();
-                body_->detach();
-                body_ = clone;
-            }
-        }
-        return body_;
-    }
-    const T& operator*() const { return *body_; }
-    void swap(Handle& other) { T* t = body_; body_ = other.body_; other.body_ = t; }
+class Body
+{	
+public:
+	/// Constructor: zero references when the object is being built
+	Body(): refCount_ ( 0 ){  }
+	
+
+	/// Increases the number of references to this object
+	void attach ()	{ refCount_++; }
+
+	/// Decreases the number of references to this object.
+	/// Destroy it if there are no more references to it
+	void detach (){	
+		if ( --refCount_ == 0 )	{ 
+			delete this; 
+		}
+	}
+
+	/// Returns the number of references to this object
+	int refCount(){ return refCount_; }
+
+	/// Destructor
+	virtual ~Body(){}
+
 private:
-    T* body_;
+
+	/// No copy allowed
+	Body(const Body&);
+
+	/// Implementation
+	Body& operator=(const Body&){return *this;}
+
+	int refCount_; 	/// the number of references to this class
+
 };
 
 #endif

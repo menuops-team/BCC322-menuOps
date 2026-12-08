@@ -5,12 +5,13 @@
 
 #include "../include/Supplier.h"
 #include "bodies/SupplierBody.h"
+#include "bodies/CopyOnWrite.h"
 using namespace std;
 
-Supplier::Supplier(const Supplier& other) : pImpl_(other.pImpl_) {}
+Supplier::Supplier(const Supplier& other) : Handle<SupplierBody>(other) {}
 
 Supplier::Supplier(int id, const std::string& name, const std::string& cnpj,
-    const std::string& contact, const std::string& deliveryTerms) : pImpl_(new SupplierBody) {
+    const std::string& contact, const std::string& deliveryTerms) {
     setId(id);
     setName(name);
     setCnpj(cnpj);
@@ -20,7 +21,7 @@ Supplier::Supplier(int id, const std::string& name, const std::string& cnpj,
 }
 
 Supplier& Supplier::operator=(const Supplier& other) {
-    pImpl_ = other.pImpl_;
+    Handle<SupplierBody>::operator=(other);
     return *this;
 }
 
@@ -55,25 +56,31 @@ bool Supplier::canReceiveShipments() const {
 }
 
 void Supplier::setId(int id) {
+    makeUnique(pImpl_);
     pImpl_->id = id;
 }
 
 void Supplier::setName(const string& name) {
+    makeUnique(pImpl_);
     pImpl_->name = name;
 }
 
 void Supplier::setCnpj(const string& cnpj) {
+    makeUnique(pImpl_);
     pImpl_->cnpj = cnpj;
 }
 
 void Supplier::setContact(const string& contact) {
+    makeUnique(pImpl_);
     pImpl_->contact = contact;
 }
 
 void Supplier::setDeliveryTerms(const string& deliveryTerms) {
+    makeUnique(pImpl_);
     pImpl_->deliveryTerms = deliveryTerms;
 }
 
 void Supplier::setActive(bool active) {
+    makeUnique(pImpl_);
     pImpl_->active = active;
 }

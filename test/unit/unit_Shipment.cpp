@@ -16,6 +16,7 @@
 #include "bodies/ResourceBody.h"
 #include "bodies/SupplierBody.h"
 #include "bodies/ShipmentBody.h"
+#include "bodies/CopyOnWrite.h"
 #include "bodies/ShelfLifeTableBody.h"
 #include "bodies/InventoryBody.h"
 #include "bodies/BurgerStoreBody.h"
@@ -35,7 +36,9 @@ void UnitShipmentTests::unit_Shipment_constructor() {
 
 void UnitShipmentTests::unit_Shipment_copyConstructor() {
     Shipment original = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
+    makeUnique(original.pImpl_);
     original.pImpl_->accepted = true;
+    makeUnique(original.pImpl_);
     original.pImpl_->resources[10] = 5.5;
 
     Shipment copied = BurgerFactory::copyShipmentValue(original);
@@ -47,7 +50,9 @@ void UnitShipmentTests::unit_Shipment_copyConstructor() {
     assert(copied.pImpl_->resources.at(10) == 5.5);
 
     // the copy is independent from the original
+    makeUnique(copied.pImpl_);
     copied.pImpl_->resources[20] = 1.0;
+    makeUnique(copied.pImpl_);
     copied.pImpl_->id = 9;
     assert(original.pImpl_->resources.size() == 1);
     assert(original.pImpl_->id == 1);
@@ -55,10 +60,13 @@ void UnitShipmentTests::unit_Shipment_copyConstructor() {
 
 void UnitShipmentTests::unit_Shipment_operatorAssignment() {
     Shipment assigned = BurgerFactory::createShipmentDraft(1, 2, Date(1, 1, 2000));
+    makeUnique(assigned.pImpl_);
     assigned.pImpl_->resources[99] = 1.0;
 
     Shipment source = BurgerFactory::createShipmentDraft(5, 6, Date(25, 11, 2026));
+    makeUnique(source.pImpl_);
     source.pImpl_->accepted = true;
+    makeUnique(source.pImpl_);
     source.pImpl_->resources[10] = 5.5;
 
     Shipment& result = (assigned = source);
@@ -89,27 +97,32 @@ void UnitShipmentTests::unit_Shipment_destructor() {
 
 void UnitShipmentTests::unit_Shipment_getId() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
+    makeUnique(shipment.pImpl_);
     shipment.pImpl_->id = 7;
     assert(shipment.getId() == 7);
 }
 
 void UnitShipmentTests::unit_Shipment_getSupplierId() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
+    makeUnique(shipment.pImpl_);
     shipment.pImpl_->supplierId = 8;
     assert(shipment.getSupplierId() == 8);
 }
 
 void UnitShipmentTests::unit_Shipment_getReceiptDate() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(1, 1, 2000));
+    makeUnique(shipment.pImpl_);
     shipment.pImpl_->receiptDate = Date(25, 11, 2026);
     assert(shipment.getReceiptDate() == Date(25, 11, 2026));
 }
 
 void UnitShipmentTests::unit_Shipment_isAccepted() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
+    makeUnique(shipment.pImpl_);
     shipment.pImpl_->accepted = false;
     assert(!shipment.isAccepted());
 
+    makeUnique(shipment.pImpl_);
     shipment.pImpl_->accepted = true;
     assert(shipment.isAccepted());
 }
@@ -162,7 +175,9 @@ void UnitShipmentTests::unit_Shipment_addResource() {
 
 void UnitShipmentTests::unit_Shipment_removeResource() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
+    makeUnique(shipment.pImpl_);
     shipment.pImpl_->resources[10] = 5.5;
+    makeUnique(shipment.pImpl_);
     shipment.pImpl_->resources[20] = 3.0;
 
     assert(shipment.removeResource(10));
@@ -183,7 +198,9 @@ void UnitShipmentTests::unit_Shipment_getResources() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     assert(shipment.getResources().empty());
 
+    makeUnique(shipment.pImpl_);
     shipment.pImpl_->resources[10] = 5.5;
+    makeUnique(shipment.pImpl_);
     shipment.pImpl_->resources[20] = 3.0;
 
     const map<int, double>& resources = shipment.getResources();

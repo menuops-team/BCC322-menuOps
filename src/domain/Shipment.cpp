@@ -7,18 +7,20 @@
 #include <cmath>
 #include <stdexcept>
 #include "bodies/ShipmentBody.h"
+#include "bodies/CopyOnWrite.h"
 using namespace std;
 
-Shipment::Shipment(const Shipment& other) : pImpl_(other.pImpl_) {}
+Shipment::Shipment(const Shipment& other) : Handle<ShipmentBody>(other) {}
 
-Shipment::Shipment(int id, int supplierId, const Date& receiptDate) : pImpl_(new ShipmentBody(receiptDate)) {
+Shipment::Shipment(int id, int supplierId, const Date& receiptDate) {
+    pImpl_->receiptDate = receiptDate;
     pImpl_->id = id;
     pImpl_->supplierId = supplierId;
     pImpl_->accepted = false;
 }
 
 Shipment& Shipment::operator=(const Shipment& other) {
-    pImpl_ = other.pImpl_;
+    Handle<ShipmentBody>::operator=(other);
     return *this;
 }
 
@@ -41,26 +43,32 @@ bool Shipment::isAccepted() const {
 }
 
 void Shipment::setId(int id) {
+    makeUnique(pImpl_);
     pImpl_->id = id;
 }
 
 void Shipment::setSupplierId(int supplierId) {
+    makeUnique(pImpl_);
     pImpl_->supplierId = supplierId;
 }
 
 void Shipment::setReceiptDate(const Date& receiptDate) {
+    makeUnique(pImpl_);
     pImpl_->receiptDate = receiptDate;
 }
 
 void Shipment::setAccepted(bool accepted) {
+    makeUnique(pImpl_);
     pImpl_->accepted = accepted;
 }
 
 void Shipment::addResource(int resourceId, double quantity) {
+    makeUnique(pImpl_);
     pImpl_->resources[resourceId] += quantity;
 }
 
 bool Shipment::removeResource(int resourceId) {
+    makeUnique(pImpl_);
     pImpl_->unitPurchasePrices.erase(resourceId);
     return pImpl_->resources.erase(resourceId) > 0;
 }
@@ -70,6 +78,7 @@ const std::map<int, double>& Shipment::getResources() const {
 }
 
 void Shipment::setUnitPurchasePrice(int resourceId, double price) {
+    makeUnique(pImpl_);
     if (pImpl_->resources.find(resourceId) == pImpl_->resources.end()) {
         throw std::invalid_argument("Resource is not in the shipment.");
     }
@@ -104,5 +113,6 @@ bool Shipment::matchesMeasuredQuantities(const vector<double>& quantities) const
 }
 
 void Shipment::accept() {
+    makeUnique(pImpl_);
     pImpl_->accepted = true;
 }

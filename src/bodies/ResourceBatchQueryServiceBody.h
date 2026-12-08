@@ -6,8 +6,7 @@
 #include "IInventoryRepository.h"
 
 struct ResourceBatchQueryServiceBody : public Body {
-    explicit ResourceBatchQueryServiceBody(const BurgerStore& store) : store_(store) {}
-    const BurgerStore& store_;
+    const BurgerStore* store_ = nullptr;
     const IInventoryRepository* inventoryRepository_ = nullptr;
 };
 

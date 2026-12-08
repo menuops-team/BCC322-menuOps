@@ -6,13 +6,21 @@
 #include "Date.h"
 
 struct ShipmentBody : public Body {
-    explicit ShipmentBody(const Date& date) : receiptDate(date) {}
     int id;
     int supplierId;
-    Date receiptDate;
+    Date receiptDate{1, 1, 2000};
     bool accepted;
     std::map<int, double> resources;
     std::map<int, double> unitPurchasePrices;
+
+    void copyFrom(const ShipmentBody& other) {
+        id = other.id;
+        supplierId = other.supplierId;
+        receiptDate = other.receiptDate;
+        accepted = other.accepted;
+        resources = other.resources;
+        unitPurchasePrices = other.unitPurchasePrices;
+    }
 };
 
 #endif

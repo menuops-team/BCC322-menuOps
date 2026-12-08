@@ -18,7 +18,7 @@ struct ShipmentBody;
  * @class Shipment
  * @brief Represents a delivery with received quantities mapped by resource id.
  */
-class Shipment : public IShipment {
+class Shipment : public IShipment, public Handle<ShipmentBody> {
     friend class UnitShipmentTests; ///< Lets the unit tests inspect private state.
     friend class BurgerFactory;
 private:
@@ -131,8 +131,6 @@ public:
     /** @brief Marks this shipment as accepted after inspection. */
     void accept() override;
 
-private:
-    Handle<ShipmentBody> pImpl_;
 };
 
 #endif

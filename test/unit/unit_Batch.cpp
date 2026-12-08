@@ -13,6 +13,7 @@
 #include "Batch.h"
 #include "bodies/DateBody.h"
 #include "bodies/BatchBody.h"
+#include "bodies/CopyOnWrite.h"
 #include "bodies/ResourceBody.h"
 #include "bodies/SupplierBody.h"
 #include "bodies/ShipmentBody.h"
@@ -76,7 +77,9 @@ void UnitBatchTests::unit_Batch_copyConstructor() {
     assert(copied.pImpl_->expirationDate == original.pImpl_->expirationDate);
     assert(copied.pImpl_->status == original.pImpl_->status);
 
+    makeUnique(copied.pImpl_);
     copied.pImpl_->quantity = 9.0;
+    makeUnique(copied.pImpl_);
     copied.pImpl_->status = BatchStatus::NEAR_EXPIRATION;
     assert(original.pImpl_->quantity == 4.5);
     assert(original.pImpl_->status == BatchStatus::AVAILABLE);
@@ -117,12 +120,19 @@ void UnitBatchTests::unit_Batch_getters() {
     Batch batch = makeBatch();
 
     // the attributes are set directly, so only the getters are exercised
+    makeUnique(batch.pImpl_);
     batch.pImpl_->id = 11;
+    makeUnique(batch.pImpl_);
     batch.pImpl_->resourceId = 12;
+    makeUnique(batch.pImpl_);
     batch.pImpl_->shipmentId = 13;
+    makeUnique(batch.pImpl_);
     batch.pImpl_->quantity = 14.5;
+    makeUnique(batch.pImpl_);
     batch.pImpl_->purchasePrice = 15.25;
+    makeUnique(batch.pImpl_);
     batch.pImpl_->expirationDate = Date(1, 2, 2032);
+    makeUnique(batch.pImpl_);
     batch.pImpl_->status = BatchStatus::EXPIRED;
 
     assert(batch.getId() == 11);

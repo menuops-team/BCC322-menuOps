@@ -7,18 +7,19 @@
 
 #include <stdexcept>
 #include "bodies/ResourceBody.h"
+#include "bodies/CopyOnWrite.h"
 
 using namespace std;
 
-Resource::Resource(const Resource& other) : pImpl_(other.pImpl_) {}
+Resource::Resource(const Resource& other) : Handle<ResourceBody>(other) {}
 
-Resource::Resource(int id, const std::string& name) : pImpl_(new ResourceBody) {
+Resource::Resource(int id, const std::string& name) {
     setId(id);
     setName(name);
 }
 
 Resource& Resource::operator=(const Resource& other) {
-    pImpl_ = other.pImpl_;
+    Handle<ResourceBody>::operator=(other);
     return *this;
 }
 
@@ -32,12 +33,14 @@ string Resource::getName() const {
 }
 
 void Resource::setId(int id) {
+    makeUnique(pImpl_);
     if (id <= 0) {
         throw invalid_argument("Resource ID must be positive");
     }
     pImpl_->id = id;
 }
 void Resource::setName(const string& name) {
+    makeUnique(pImpl_);
     if (name.find_first_not_of(" \t\n\r\f\v") == string::npos) {
         throw invalid_argument("Resource name must not be empty or whitespace-only");
     }

@@ -5,18 +5,19 @@
 
 #include "../include/Date.h"
 #include "bodies/DateBody.h"
+#include "bodies/CopyOnWrite.h"
 using namespace std;
 
-Date::Date(int day, int month, int year) : pImpl_(new DateBody) {
+Date::Date(int day, int month, int year) {
     pImpl_->day = day;
     pImpl_->month = month;
     pImpl_->year = year;
 }
 
-Date::Date(const Date& other) : pImpl_(other.pImpl_) {}
+Date::Date(const Date& other) : Handle<DateBody>(other) {}
 
 Date& Date::operator=(const Date& other) {
-    pImpl_ = other.pImpl_;
+    Handle<DateBody>::operator=(other);
     return *this;
 }
 
@@ -35,14 +36,17 @@ int Date::getYear() const {
 }
 
 void Date::setDay(int day) {
+    makeUnique(pImpl_);
     pImpl_->day = day;
 }
 
 void Date::setMonth(int month) {
+    makeUnique(pImpl_);
     pImpl_->month = month;
 }
 
 void Date::setYear(int year) {
+    makeUnique(pImpl_);
     pImpl_->year = year;
 }
 

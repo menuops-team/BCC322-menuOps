@@ -5,20 +5,22 @@
 
 #include "../include/ShelfLifeTable.h"
 #include "bodies/ShelfLifeTableBody.h"
+#include "bodies/CopyOnWrite.h"
 using namespace std;
 
-ShelfLifeTable::ShelfLifeTable() : pImpl_(new ShelfLifeTableBody) {}
+ShelfLifeTable::ShelfLifeTable() {}
 
-ShelfLifeTable::ShelfLifeTable(const ShelfLifeTable& other) : pImpl_(other.pImpl_) {}
+ShelfLifeTable::ShelfLifeTable(const ShelfLifeTable& other) : Handle<ShelfLifeTableBody>(other) {}
 
 ShelfLifeTable& ShelfLifeTable::operator=(const ShelfLifeTable& other) {
-    pImpl_ = other.pImpl_;
+    Handle<ShelfLifeTableBody>::operator=(other);
     return *this;
 }
 
 ShelfLifeTable::~ShelfLifeTable() = default;
 
 void ShelfLifeTable::setShelfLife(int resourceId, int days) {
+    makeUnique(pImpl_);
     pImpl_->shelfLifeDays[resourceId] = days;
 }
 
@@ -34,9 +36,11 @@ bool ShelfLifeTable::containsResource(int resourceId) const {
 }
 
 bool ShelfLifeTable::removeResource(int resourceId) {
+    makeUnique(pImpl_);
     return pImpl_->shelfLifeDays.erase(resourceId) > 0;
 }
 
 void ShelfLifeTable::clear() {
+    makeUnique(pImpl_);
     pImpl_->shelfLifeDays.clear();
 }

@@ -16,7 +16,7 @@ struct ResourceBody;
  * @class Resource
  * @brief Represents a resource type managed by the application.
  */
-class Resource : public IResource {
+class Resource : public IResource, public Handle<ResourceBody> {
     friend class UnitResourceTests; ///< Lets the unit tests inspect private state.
     friend class BurgerFactory;
 private:
@@ -76,8 +76,6 @@ public:
      */
     bool hasName(const std::string& name) const override;
 
-private:
-    Handle<ResourceBody> pImpl_;
 };
 
 #endif

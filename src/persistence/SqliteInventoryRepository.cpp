@@ -197,8 +197,7 @@ bool shipmentHasBatches(sqlite3* database, int shipmentId) {
 
 SqliteInventoryRepository::~SqliteInventoryRepository() = default;
 
-SqliteInventoryRepository::SqliteInventoryRepository(const std::string& databasePath)
-    : pImpl_(new SqliteInventoryRepositoryBody) {
+SqliteInventoryRepository::SqliteInventoryRepository(const std::string& databasePath) {
     sqlite3* connection = nullptr;
     const int result = sqlite3_open(databasePath.c_str(), &connection);
     pImpl_->database_.reset(connection);

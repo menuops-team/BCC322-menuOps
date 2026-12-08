@@ -14,6 +14,7 @@
 #include "bodies/BatchBody.h"
 #include "bodies/ResourceBody.h"
 #include "bodies/SupplierBody.h"
+#include "bodies/CopyOnWrite.h"
 #include "bodies/ShipmentBody.h"
 #include "bodies/ShelfLifeTableBody.h"
 #include "bodies/InventoryBody.h"
@@ -37,6 +38,7 @@ void UnitSupplierTests::unit_Supplier_constructor() {
 void UnitSupplierTests::unit_Supplier_copyConstructor() {
     Supplier original = BurgerFactory::createSupplierValue(2, "Hortifruti Beta", "98.765.432/0001-10",
                       "beta@hortifruti.com", "Entrega semanal");
+    makeUnique(original.pImpl_);
     original.pImpl_->active = false;
 
     Supplier copy = BurgerFactory::copySupplierValue(original);
@@ -49,7 +51,9 @@ void UnitSupplierTests::unit_Supplier_copyConstructor() {
     assert(copy.pImpl_->active == original.pImpl_->active);
 
     // A copia deve ser independente do original
+    makeUnique(copy.pImpl_);
     copy.pImpl_->name = "Outro Nome";
+    makeUnique(copy.pImpl_);
     copy.pImpl_->id = 99;
     assert(original.pImpl_->name == "Hortifruti Beta");
     assert(original.pImpl_->id == 2);
@@ -60,6 +64,7 @@ void UnitSupplierTests::unit_Supplier_operatorAssignment() {
                "gama@padaria.com", "Entrega diaria");
     Supplier b = BurgerFactory::createSupplierValue(4, "Bebidas Delta", "22.222.222/0001-22",
                "delta@bebidas.com", "Entrega mensal");
+    makeUnique(b.pImpl_);
     b.pImpl_->active = false;
 
     a = b;
@@ -72,6 +77,7 @@ void UnitSupplierTests::unit_Supplier_operatorAssignment() {
     assert(a.pImpl_->active == false);
 
     // Independencia apos a atribuicao
+    makeUnique(a.pImpl_);
     a.pImpl_->name = "Alterado";
     assert(b.pImpl_->name == "Bebidas Delta");
 
@@ -103,9 +109,11 @@ void UnitSupplierTests::unit_Supplier_isActive() {
     Supplier s = BurgerFactory::createSupplierValue(7, "Carnes Eta", "55.555.555/0001-55",
                "eta@carnes.com", "Entrega em 72h");
 
+    makeUnique(s.pImpl_);
     s.pImpl_->active = true;
     assert(s.isActive() == true);
 
+    makeUnique(s.pImpl_);
     s.pImpl_->active = false;
     assert(s.isActive() == false);
 }
@@ -131,6 +139,7 @@ void UnitSupplierTests::unit_Supplier_getId() {
     assert(s.getId() == s.pImpl_->id);
     assert(s.getId() == 9);
 
+    makeUnique(s.pImpl_);
     s.pImpl_->id = 123;
     assert(s.getId() == 123);
 }
@@ -156,6 +165,7 @@ void UnitSupplierTests::unit_Supplier_getName() {
     assert(s.getName() == s.pImpl_->name);
     assert(s.getName() == "Queijos Lambda");
 
+    makeUnique(s.pImpl_);
     s.pImpl_->name = "Novo Nome";
     assert(s.getName() == "Novo Nome");
 }
@@ -178,6 +188,7 @@ void UnitSupplierTests::unit_Supplier_getCnpj() {
     assert(s.getCnpj() == s.pImpl_->cnpj);
     assert(s.getCnpj() == "20.202.020/0001-02");
 
+    makeUnique(s.pImpl_);
     s.pImpl_->cnpj = "30.303.030/0001-03";
     assert(s.getCnpj() == "30.303.030/0001-03");
 }
@@ -200,6 +211,7 @@ void UnitSupplierTests::unit_Supplier_getContact() {
     assert(s.getContact() == s.pImpl_->contact);
     assert(s.getContact() == "omicron@ovos.com");
 
+    makeUnique(s.pImpl_);
     s.pImpl_->contact = "(31) 99999-0000";
     assert(s.getContact() == "(31) 99999-0000");
 }
@@ -222,6 +234,7 @@ void UnitSupplierTests::unit_Supplier_getDeliveryTerms() {
     assert(s.getDeliveryTerms() == s.pImpl_->deliveryTerms);
     assert(s.getDeliveryTerms() == "Frete por conta do comprador");
 
+    makeUnique(s.pImpl_);
     s.pImpl_->deliveryTerms = "Frete gratis";
     assert(s.getDeliveryTerms() == "Frete gratis");
 }

@@ -10,6 +10,7 @@
 #include <vector>
 #include "Batch.h"
 #include "Date.h"
+#include "ShipmentDraft.h"
 
 class Shipment;
 
@@ -47,6 +48,8 @@ public:
      * @return Identifier assigned to the shipment.
      */
     virtual int createShipment(int supplierId, const Date& receiptDate) = 0;
+    /** Registers a shipment draft with its declared resource quantities. */
+    virtual int createShipment(const ShipmentDraft& draft) = 0;
 
     /**
      * @brief Registers a shipment whose resource quantities were provided by the caller.
@@ -73,6 +76,8 @@ public:
      * @param today Date used to evaluate expiration and remaining quantity.
      */
     virtual void reevaluateBatchStatus(const Date& today) = 0;
+    /** Configures the expiration period used when opening batches. */
+    virtual void setShelfLife(int resourceId, int days) = 0;
 
     /**
      * @brief Accepts a shipment when measured quantities match its declaration.

@@ -13,6 +13,7 @@ public:
     virtual std::vector<SupplierView> getSuppliers() const = 0;
     virtual std::vector<ShipmentView> getShipments() const = 0;
     virtual std::vector<BatchView> getBatches() const = 0;
+    virtual std::vector<BatchView> getPriorityBatches() const = 0;
 };
 
 #endif

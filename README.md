@@ -51,7 +51,7 @@ cmake -S . -B build-core -DMENUOPS_BUILD_DESKTOP=OFF
 cmake --build build-core --target menuops_core
 ```
 
-O código está separado em `src/presentation/qt/` e `src/domain/` e `src/application/`. `app/main.cpp` compõe os serviços e injeta as portas de comando e consulta na janela. A tela Recursos cadastra por `IResourceBatchService` e lista por `IResourceBatchQueries`, sem acessar `BurgerStore` diretamente. A camada de persistência ainda não foi implementada; seus adaptadores poderão ser adicionados em `src/persistence/`: `BurgerStore` guarda dados apenas em memória; um adaptador de banco e repositórios persistentes poderão ser adicionados ali futuramente.
+O código está separado em `src/presentation/qt/`, `src/domain/` e `src/application/`. `app/main.cpp` compõe os serviços e injeta as portas de comando e consulta na janela. A interface permite cadastrar recursos e fornecedores, registrar e conferir remessas, configurar validades e consultar/priorizar lotes. As telas usam `IResourceBatchService` e `IResourceBatchQueries`, sem acessar `BurgerStore` diretamente. A persistência ainda não foi implementada; os dados ficam em memória e adaptadores futuros poderão ser adicionados em `src/persistence/`. A Visão geral permanece como espaço reservado.
 ## Exemplo de uso
 
 Compilar a aplicação:

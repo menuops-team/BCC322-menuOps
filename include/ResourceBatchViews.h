@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <string>
+#include <map>
 #include "BatchStatus.h"
 #include "Date.h"
 
@@ -26,7 +27,7 @@ struct ShipmentView {
     int supplierId;
     Date receiptDate;
     bool accepted;
-    std::size_t itemCount;
+    std::map<int, double> resources;
 };
 
 struct BatchView {

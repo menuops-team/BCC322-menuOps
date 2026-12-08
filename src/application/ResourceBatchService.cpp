@@ -9,6 +9,7 @@
 #include "Resource.h"
 #include "Supplier.h"
 #include "Shipment.h"
+#include "ShipmentDraft.h"
 
 #include <algorithm>
 #include <cmath>
@@ -189,6 +190,18 @@ int ResourceBatchService::createShipment(int supplierId, const Date& receiptDate
  * @details Validates the supplier, date, resource identifiers and quantities before storage.
  *          The service stores a copy and assigns it a new identifier; failures store nothing.
  */
+int ResourceBatchService::createShipment(const ShipmentDraft& draft) {
+    if (draft.resources.empty()) {
+        throw std::runtime_error("Invalid shipment items.");
+    }
+
+    Shipment shipment = BurgerFactory::createShipmentDraft(
+        0, draft.supplierId, draft.receiptDate);
+    for (const auto& item : draft.resources) {
+        shipment.addResource(item.first, item.second);
+    }
+    return createShipment(shipment);
+}
 int ResourceBatchService::createShipment(const Shipment& shipment) {
     const Supplier* supplier = burgerStore.searchSupplier(shipment.getSupplierId());
     if (supplier == nullptr) 
@@ -280,7 +293,17 @@ std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
     return ids;
 }
 
-/** @details Empty batches are depleted; expired, near-expiration and available statuses are recalculated. */
+/** @details Rejects unknown resources and non-positive shelf-life periods. */
+void ResourceBatchService::setShelfLife(int resourceId, int days) {
+    if (burgerStore.searchResource(resourceId) == nullptr) {
+        throw std::runtime_error("Resource not found.");
+    }
+    if (days <= 0) {
+        throw std::runtime_error("Shelf life must be positive.");
+    }
+    burgerStore.getShelfLifeTable().setShelfLife(resourceId, days);
+}
+/** @details Recalculates depleted, expired, near-expiration and available batch states. */
 void ResourceBatchService::reevaluateBatchStatus(const Date& today) {
     if (!today.isValid()) return;
 

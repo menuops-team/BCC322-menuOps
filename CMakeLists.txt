@@ -22,10 +22,14 @@ if(MENUOPS_BUILD_DESKTOP)
     add_executable(menuops_desktop
         app/main.cpp
         src/presentation/qt/MainWindow.cpp
-        src/presentation/qt/MainWindow.h)
+        src/presentation/qt/MainWindow.h
+        src/presentation/qt/SupplierPage.cpp
+        src/presentation/qt/SupplierPage.h
+        src/presentation/qt/ReceivingPage.cpp
+        src/presentation/qt/ReceivingPage.h
+        src/presentation/qt/InventoryPage.cpp
+        src/presentation/qt/InventoryPage.h)
     target_include_directories(menuops_desktop PRIVATE src/presentation/qt)
     set_target_properties(menuops_desktop PROPERTIES OUTPUT_NAME menuops)
     target_link_libraries(menuops_desktop PRIVATE menuops_core Qt6::Widgets)
 endif()
-
-

@@ -128,8 +128,8 @@ ResourceBatchService::~ResourceBatchService() {}
 ResourceBatchService::ResourceBatchService(BurgerStore& burger)
     : burgerStore(burger), nextBatchId(1) {}
 
-ResourceBatchService::ResourceBatchService(BurgerStore& burger, IInventoryRepository& resources)
-    : burgerStore(burger), nextBatchId(1), resourceRepository(&resources) {}
+ResourceBatchService::ResourceBatchService(BurgerStore& burger, IInventoryRepository& repository)
+    : burgerStore(burger), nextBatchId(1), inventoryRepository(&repository) {}
 
 /** @details Rejects blank or duplicate names before adding a resource to the store. */
 int ResourceBatchService::createResource(const std::string& name) {
@@ -137,8 +137,8 @@ int ResourceBatchService::createResource(const std::string& name) {
         throw std::runtime_error("Invalid resource data.");
     }
 
-    if (resourceRepository) {
-        return resourceRepository->insertResource(name);
+    if (inventoryRepository) {
+        return inventoryRepository->insertResource(name);
     }
 
     // Rejects a duplicated name.
@@ -163,6 +163,10 @@ int ResourceBatchService::createSupplier(const std::string& name, const std::str
         throw std::runtime_error("Invalid supplier data.");
     }
 
+    if (inventoryRepository) {
+        return inventoryRepository->insertSupplier(name, cnpj, contact, deliveryTerms);
+    }
+
     const std::vector<Supplier*>& suppliers = burgerStore.getSuppliers();
     std::vector<Supplier*>::const_iterator it;
     for (it = suppliers.begin(); it != suppliers.end(); ++it) {
@@ -177,13 +181,28 @@ int ResourceBatchService::createSupplier(const std::string& name, const std::str
     return id;
 }
 
+void ResourceBatchService::requireActiveSupplier(int supplierId) const {
+    std::optional<bool> active;
+    if (inventoryRepository) {
+        const auto supplier = inventoryRepository->findSupplier(supplierId);
+        if (supplier) {
+            active = supplier->active;
+        }
+    } else if (const Supplier* supplier = burgerStore.searchSupplier(supplierId)) {
+        active = supplier->canReceiveShipments();
+    }
+
+    if (!active.has_value()) {
+        throw std::runtime_error("Supplier not found.");
+    }
+    if (!*active) {
+        throw std::runtime_error("Supplier is inactive.");
+    }
+}
+
 /** @details The supplier must exist and be active, and the receipt date must be valid. */
 int ResourceBatchService::createShipment(int supplierId, const Date& receiptDate) {
-    const Supplier* supplier = burgerStore.searchSupplier(supplierId);
-    if (supplier == nullptr) 
-        throw std::runtime_error("Supplier not found.");
-    if (!supplier->canReceiveShipments())
-        throw std::runtime_error("Supplier is inactive.");
+    requireActiveSupplier(supplierId);
     if (!receiptDate.isValid()) 
         throw std::runtime_error("Invalid receipt date.");
 
@@ -211,19 +230,15 @@ int ResourceBatchService::createShipment(const ShipmentDraft& draft) {
     return createShipment(shipment);
 }
 int ResourceBatchService::createShipment(const Shipment& shipment) {
-    const Supplier* supplier = burgerStore.searchSupplier(shipment.getSupplierId());
-    if (supplier == nullptr) 
-        throw std::runtime_error("Supplier not found.");
-    if (!supplier->canReceiveShipments())
-        throw std::runtime_error("Supplier is inactive.");
+    requireActiveSupplier(shipment.getSupplierId());
     if (!shipment.getReceiptDate().isValid()) 
         throw std::runtime_error("Invalid receipt date.");
 
     const std::map<int, double>& items = shipment.getResources();
     std::map<int, double>::const_iterator it;
     for (it = items.begin(); it != items.end(); ++it) {
-        const bool resourceExists = resourceRepository
-            ? resourceRepository->findResource(it->first).has_value()
+        const bool resourceExists = inventoryRepository
+            ? inventoryRepository->findResource(it->first).has_value()
             : burgerStore.searchResource(it->first) != nullptr;
         if (!resourceExists) {
             throw std::runtime_error("Resource not found.");
@@ -249,8 +264,8 @@ bool ResourceBatchService::acceptShipment(int shipmentId,
 }
 
 std::optional<int> ResourceBatchService::findResourceShelfLife(int resourceId) const {
-    if (resourceRepository) {
-        return resourceRepository->findShelfLife(resourceId);
+    if (inventoryRepository) {
+        return inventoryRepository->findShelfLife(resourceId);
     }
     const ShelfLifeTable& table = burgerStore.getShelfLifeTable();
     if (!burgerStore.searchResource(resourceId) || !table.containsResource(resourceId)) {
@@ -315,11 +330,11 @@ std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
 
 /** @details Rejects unknown resources and non-positive shelf-life periods. */
 void ResourceBatchService::setShelfLife(int resourceId, int days) {
-    if (resourceRepository) {
+    if (inventoryRepository) {
         if (days <= 0) {
             throw std::runtime_error("Shelf life must be positive.");
         }
-        if (!resourceRepository->setShelfLife(resourceId, days)) {
+        if (!inventoryRepository->setShelfLife(resourceId, days)) {
             throw std::runtime_error("Resource not found.");
         }
         return;

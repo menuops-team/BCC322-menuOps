@@ -11,12 +11,12 @@ ResourceBatchQueryService::ResourceBatchQueryService(const BurgerStore& store)
     : store_(store) {}
 
 ResourceBatchQueryService::ResourceBatchQueryService(const BurgerStore& store,
-                                                     const IInventoryRepository& resources)
-    : store_(store), resourceRepository_(&resources) {}
+                                                     const IInventoryRepository& repository)
+    : store_(store), inventoryRepository_(&repository) {}
 
 std::vector<ResourceView> ResourceBatchQueryService::getResources() const {
-    if (resourceRepository_) {
-        return resourceRepository_->getResources();
+    if (inventoryRepository_) {
+        return inventoryRepository_->getResources();
     }
 
     std::vector<ResourceView> result;
@@ -27,6 +27,10 @@ std::vector<ResourceView> ResourceBatchQueryService::getResources() const {
 }
 
 std::vector<SupplierView> ResourceBatchQueryService::getSuppliers() const {
+    if (inventoryRepository_) {
+        return inventoryRepository_->getSuppliers();
+    }
+
     std::vector<SupplierView> result;
     for (const Supplier* supplier : store_.getSuppliers()) {
         result.push_back({supplier->getId(), supplier->getName(), supplier->getCnpj(),

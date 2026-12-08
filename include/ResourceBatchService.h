@@ -27,9 +27,10 @@ class ResourceBatchService : public IResourceBatchService {
 private:
     BurgerStore& burgerStore;
     int nextBatchId;
-    IInventoryRepository* resourceRepository = nullptr;
+    IInventoryRepository* inventoryRepository = nullptr;
 
     std::optional<int> findResourceShelfLife(int resourceId) const;
+    void requireActiveSupplier(int supplierId) const;
 
 public:
     /**
@@ -38,7 +39,7 @@ public:
      */
     explicit ResourceBatchService(BurgerStore& burger);
 
-    ResourceBatchService(BurgerStore& burger, IInventoryRepository& resources);
+    ResourceBatchService(BurgerStore& burger, IInventoryRepository& repository);
 
     ResourceBatchService(const ResourceBatchService&) = delete;
     ResourceBatchService& operator=(const ResourceBatchService&) = delete;

@@ -1,5 +1,0 @@
-CREATE TABLE resources (
-    id INTEGER PRIMARY KEY CHECK (id BETWEEN 1 AND 2147483647),
-    name TEXT NOT NULL UNIQUE,
-    shelf_life_days INTEGER
-);

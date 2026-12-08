@@ -17,6 +17,11 @@ public:
     bool setShelfLife(int resourceId, int days) override;
     std::optional<int> findShelfLife(int resourceId) const override;
 
+    int insertSupplier(const std::string& name, const std::string& cnpj,
+        const std::string& contact, const std::string& deliveryTerms) override;
+    std::optional<SupplierView> findSupplier(int supplierId) const override;
+    std::vector<SupplierView> getSuppliers() const override;
+
 private:
     struct CloseDatabase {
         void operator()(sqlite3* connection) const noexcept;

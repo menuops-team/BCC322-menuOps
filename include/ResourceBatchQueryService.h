@@ -10,7 +10,7 @@ class IInventoryRepository;
 class ResourceBatchQueryService final : public IResourceBatchQueries {
 public:
     explicit ResourceBatchQueryService(const BurgerStore& store);
-    ResourceBatchQueryService(const BurgerStore& store, const IInventoryRepository& resources);
+    ResourceBatchQueryService(const BurgerStore& store, const IInventoryRepository& repository);
 
     std::vector<ResourceView> getResources() const override;
     std::vector<SupplierView> getSuppliers() const override;
@@ -20,7 +20,7 @@ public:
 
 private:
     const BurgerStore& store_;
-    const IInventoryRepository* resourceRepository_ = nullptr;
+    const IInventoryRepository* inventoryRepository_ = nullptr;
 };
 
 #endif

@@ -1,6 +1,6 @@
 #ifndef MENUOPS_SQLITE_SCHEMA_H
 #define MENUOPS_SQLITE_SCHEMA_H
 
-inline constexpr char resourceMigration[] = R"sql(@MENUOPS_RESOURCE_MIGRATION_SQL@)sql";
+inline constexpr char initialSchema[] = R"sql(@MENUOPS_INITIAL_SCHEMA_SQL@)sql";
 
 #endif

@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS resources (
+    id INTEGER PRIMARY KEY CHECK (id BETWEEN 1 AND 2147483647),
+    name TEXT NOT NULL UNIQUE,
+    shelf_life_days INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS suppliers (
+    id INTEGER PRIMARY KEY CHECK (id BETWEEN 1 AND 2147483647),
+    name TEXT NOT NULL,
+    cnpj TEXT NOT NULL UNIQUE,
+    contact TEXT NOT NULL,
+    delivery_terms TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+);

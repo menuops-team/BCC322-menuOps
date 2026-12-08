@@ -22,10 +22,10 @@ int main(int argc, char* argv[]) {
         }
 
         const QString databasePath = QDir(dataPath).filePath(QStringLiteral("menuops.sqlite3"));
-        SqliteInventoryRepository resources(databasePath.toStdString());
+        SqliteInventoryRepository repository(databasePath.toStdString());
         BurgerStore store;
-        ResourceBatchService commands(store, resources);
-        ResourceBatchQueryService queries(store, resources);
+        ResourceBatchService commands(store, repository);
+        ResourceBatchQueryService queries(store, repository);
         MainWindow window(commands, queries);
         window.show();
 

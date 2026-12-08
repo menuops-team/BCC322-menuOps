@@ -25,6 +25,22 @@ Statement prepare(sqlite3* database, const char* sql) {
     return Statement(statement, sqlite3_finalize);
 }
 
+void bindText(sqlite3* database, sqlite3_stmt* statement, int index, const std::string& value) {
+    checkResult(database, sqlite3_bind_text64(statement, index, value.data(), value.size(),
+                                              SQLITE_TRANSIENT, SQLITE_UTF8));
+}
+
+int insertAndGetId(sqlite3* database, sqlite3_stmt* statement, const char* duplicateMessage) {
+    const int result = sqlite3_step(statement);
+    if (result == SQLITE_CONSTRAINT && sqlite3_extended_errcode(database) == SQLITE_CONSTRAINT_UNIQUE) {
+        throw std::runtime_error(duplicateMessage);
+    }
+    checkResult(database, result, SQLITE_ROW);
+    const int id = sqlite3_column_int(statement, 0);
+    checkResult(database, sqlite3_step(statement), SQLITE_DONE);
+    return id;
+}
+
 void migrate(sqlite3* database) {
     execute(database, "BEGIN IMMEDIATE");
     try {
@@ -35,11 +51,14 @@ void migrate(sqlite3* database) {
             version = sqlite3_column_int(statement.get(), 0);
         }
 
-        if (version == 0) {
-            execute(database, resourceMigration);
-            execute(database, "PRAGMA user_version = 1");
-        } else if (version != 1) {
+        if (version != 0 && version != 1) {
             throw std::runtime_error("Unsupported MenuOps database version.");
+        }
+
+        // The first version may have been opened before supplier support was added.
+        execute(database, initialSchema);
+        if (version == 0) {
+            execute(database, "PRAGMA user_version = 1");
         }
         execute(database, "COMMIT");
     } catch (...) {
@@ -48,13 +67,21 @@ void migrate(sqlite3* database) {
     }
 }
 
-ResourceView readResource(sqlite3_stmt* statement) {
-    const auto* name = reinterpret_cast<const char*>(sqlite3_column_text(statement, 1));
-    if (name == nullptr) {
-        throw std::runtime_error("Could not read the resource name.");
+std::string readText(sqlite3_stmt* statement, int column) {
+    const auto* value = reinterpret_cast<const char*>(sqlite3_column_text(statement, column));
+    if (value == nullptr) {
+        throw std::runtime_error("Could not read a text value from the database.");
     }
-    return {sqlite3_column_int(statement, 0),
-            std::string(name, sqlite3_column_bytes(statement, 1))};
+    return std::string(value, sqlite3_column_bytes(statement, column));
+}
+
+ResourceView readResource(sqlite3_stmt* statement) {
+    return {sqlite3_column_int(statement, 0), readText(statement, 1)};
+}
+
+SupplierView readSupplier(sqlite3_stmt* statement) {
+    return {sqlite3_column_int(statement, 0), readText(statement, 1), readText(statement, 2),
+            readText(statement, 3), readText(statement, 4), sqlite3_column_int(statement, 5) != 0};
 }
 
 } // namespace
@@ -76,17 +103,8 @@ SqliteInventoryRepository::SqliteInventoryRepository(const std::string& database
 int SqliteInventoryRepository::insertResource(const std::string& name) {
     sqlite3* database = database_.get();
     const auto statement = prepare(database, "INSERT INTO resources(name) VALUES (?) RETURNING id");
-    checkResult(database, sqlite3_bind_text64(statement.get(), 1, name.data(), name.size(),
-                                              SQLITE_TRANSIENT, SQLITE_UTF8));
-
-    const int result = sqlite3_step(statement.get());
-    if (result == SQLITE_CONSTRAINT && sqlite3_extended_errcode(database) == SQLITE_CONSTRAINT_UNIQUE) {
-        throw std::runtime_error("Resource already exists.");
-    }
-    checkResult(database, result, SQLITE_ROW);
-    const int id = sqlite3_column_int(statement.get(), 0);
-    checkResult(database, sqlite3_step(statement.get()), SQLITE_DONE);
-    return id;
+    bindText(database, statement.get(), 1, name);
+    return insertAndGetId(database, statement.get(), "Resource already exists.");
 }
 
 std::optional<ResourceView> SqliteInventoryRepository::findResource(int resourceId) const {
@@ -143,4 +161,44 @@ std::optional<int> SqliteInventoryRepository::findShelfLife(int resourceId) cons
         return std::nullopt;
     }
     return sqlite3_column_int(statement.get(), 0);
+}
+
+int SqliteInventoryRepository::insertSupplier(const std::string& name, const std::string& cnpj,
+    const std::string& contact, const std::string& deliveryTerms) {
+    sqlite3* database = database_.get();
+    const auto statement = prepare(database,
+        "INSERT INTO suppliers(name, cnpj, contact, delivery_terms) VALUES (?, ?, ?, ?) RETURNING id");
+    bindText(database, statement.get(), 1, name);
+    bindText(database, statement.get(), 2, cnpj);
+    bindText(database, statement.get(), 3, contact);
+    bindText(database, statement.get(), 4, deliveryTerms);
+    return insertAndGetId(database, statement.get(), "Supplier already exists.");
+}
+
+std::optional<SupplierView> SqliteInventoryRepository::findSupplier(int supplierId) const {
+    sqlite3* database = database_.get();
+    const auto statement = prepare(database,
+        "SELECT id, name, cnpj, contact, delivery_terms, active FROM suppliers WHERE id = ?");
+    checkResult(database, sqlite3_bind_int(statement.get(), 1, supplierId));
+    const int result = sqlite3_step(statement.get());
+    if (result == SQLITE_DONE) {
+        return std::nullopt;
+    }
+    checkResult(database, result, SQLITE_ROW);
+    return readSupplier(statement.get());
+}
+
+std::vector<SupplierView> SqliteInventoryRepository::getSuppliers() const {
+    sqlite3* database = database_.get();
+    const auto statement = prepare(database,
+        "SELECT id, name, cnpj, contact, delivery_terms, active FROM suppliers ORDER BY id");
+    std::vector<SupplierView> suppliers;
+
+    int result = sqlite3_step(statement.get());
+    while (result == SQLITE_ROW) {
+        suppliers.push_back(readSupplier(statement.get()));
+        result = sqlite3_step(statement.get());
+    }
+    checkResult(database, result, SQLITE_DONE);
+    return suppliers;
 }

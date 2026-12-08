@@ -40,13 +40,12 @@ build_o:
 build_a: build_o
 	ar rcs bin/app.a bin/*.o
 
-build_so: build_o
-	g++ -shared bin/*.o -o bin/app.so
+# Gera LN, DA e GUI (.dll no Windows, .so no Linux) e o executavel, em $(BUILD_DIR)
+build_dll: build
 
-build_dll: build_o
-	g++ -shared bin/*.o -o bin/app.dll
+build_so: build
 
-build_dll_app: build_dll build
+build_dll_app: build
 
 .PHONY: docs build run build_unit run_unit build_func run_func run_db build_dll_app build_o build_a build_so build_dll clean
 docs:

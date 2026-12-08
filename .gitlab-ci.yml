@@ -18,6 +18,7 @@ build:
   artifacts:
     paths:
       - build-qt/menuops
+      - build-qt/*.so
     expire_in: 1 week
 
 functional_tests:

@@ -4,75 +4,76 @@
  */
 
 #include "../include/Supplier.h"
+#include "bodies/SupplierBody.h"
 using namespace std;
 
-Supplier::Supplier(const Supplier& other)
-    : id(other.id), name(other.name), cnpj(other.cnpj), contact(other.contact), deliveryTerms(other.deliveryTerms), active(other.active) {}
+Supplier::Supplier(const Supplier& other) : pImpl_(other.pImpl_) {}
 
 Supplier::Supplier(int id, const std::string& name, const std::string& cnpj,
-    const std::string& contact, const std::string& deliveryTerms)
-    : id(id), name(name), cnpj(cnpj), contact(contact), deliveryTerms(deliveryTerms), active(true) {}
- 
+    const std::string& contact, const std::string& deliveryTerms) : pImpl_(new SupplierBody) {
+    setId(id);
+    setName(name);
+    setCnpj(cnpj);
+    setContact(contact);
+    setDeliveryTerms(deliveryTerms);
+    setActive(true);
+}
+
 Supplier& Supplier::operator=(const Supplier& other) {
-    if (this != &other) {
-        id = other.id;
-        name = other.name;
-        cnpj = other.cnpj;
-        contact = other.contact;
-        deliveryTerms = other.deliveryTerms;
-        active = other.active;
-    }
+    pImpl_ = other.pImpl_;
     return *this;
 }
 
+Supplier::~Supplier() = default;
+
 int Supplier::getId() const {
-    return id;
+    return pImpl_->id;
 }
 
 string Supplier::getName() const {
-    return name;
+    return pImpl_->name;
 }
 
 string Supplier::getCnpj() const {
-    return cnpj;
+    return pImpl_->cnpj;
 }
 
 string Supplier::getContact() const {
-    return contact;
+    return pImpl_->contact;
 }
 
 string Supplier::getDeliveryTerms() const {
-    return deliveryTerms;
+    return pImpl_->deliveryTerms;
 }
 
 bool Supplier::isActive() const {
-    return active;
+    return pImpl_->active;
 }
 
 bool Supplier::canReceiveShipments() const {
-    return active;
+    return pImpl_->active;
 }
 
 void Supplier::setId(int id) {
-    this->id = id;
+    pImpl_->id = id;
 }
 
 void Supplier::setName(const string& name) {
-    this->name = name;
+    pImpl_->name = name;
 }
 
 void Supplier::setCnpj(const string& cnpj) {
-    this->cnpj = cnpj;
+    pImpl_->cnpj = cnpj;
 }
 
 void Supplier::setContact(const string& contact) {
-    this->contact = contact;
+    pImpl_->contact = contact;
 }
 
 void Supplier::setDeliveryTerms(const string& deliveryTerms) {
-    this->deliveryTerms = deliveryTerms;
+    pImpl_->deliveryTerms = deliveryTerms;
 }
 
 void Supplier::setActive(bool active) {
-    this->active = active;
+    pImpl_->active = active;
 }

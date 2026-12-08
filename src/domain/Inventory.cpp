@@ -4,48 +4,55 @@
  */
 
 #include "Inventory.h"
+#include "bodies/InventoryBody.h"
 
 using namespace std;
 
-Inventory::Inventory(const std::vector<Batch>& batches): batches(batches) {}
+Inventory::Inventory() : pImpl_(new InventoryBody) {}
 
-Inventory::Inventory(const Inventory& other): batches(other.batches) {}
+Inventory::Inventory(const std::vector<Batch>& batches) : Inventory() {
+    pImpl_->batches = batches;
+}
+
+// Copia profunda: getBatches() entrega referencia mutavel, que nao pode ser compartilhada.
+Inventory::Inventory(const Inventory& other) : pImpl_(new InventoryBody(*other.pImpl_)) {}
 
 Inventory& Inventory::operator=(const Inventory& other) {
-    if (this != &other) {
-        batches = other.batches;
-    }
+    Inventory copy(other);
+    pImpl_.swap(copy.pImpl_);
     return *this;
 }
 
+Inventory::~Inventory() = default;
+
 void Inventory::addBatch(const Batch& batch) {
-    batches.push_back(batch);
+    pImpl_->batches.push_back(batch);
 }
 
 bool Inventory::removeBatch(int index) {
-    if (index < 0 || index >= (int) batches.size()) {
+    if (index < 0 || index >= (int) pImpl_->batches.size()) {
         return false;
     }
-    batches.erase(batches.begin() + index);
+    pImpl_->batches.erase(pImpl_->batches.begin() + index);
     return true;
 }
 
 vector<Batch>& Inventory::getBatches() {
-    return batches;
+    return pImpl_->batches;
 }
 
 const vector<Batch>& Inventory::getBatches() const {
-    return batches;
+    return pImpl_->batches;
 }
 
 int Inventory::getBatchCount() const {
-    return batches.size();
+    return pImpl_->batches.size();
 }
 
 bool Inventory::isEmpty() const {
-    return batches.empty();
+    return pImpl_->batches.empty();
 }
 
 void Inventory::clear() {
-    batches.clear();
+    pImpl_->batches.clear();
 }

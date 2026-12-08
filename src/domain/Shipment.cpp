@@ -6,99 +6,97 @@
 #include "../include/Shipment.h"
 #include <cmath>
 #include <stdexcept>
+#include "bodies/ShipmentBody.h"
 using namespace std;
 
-Shipment::Shipment(const Shipment& other)
-    : id(other.id), supplierId(other.supplierId), receiptDate(other.receiptDate),
-      accepted(other.accepted), resources(other.resources), unitPurchasePrices(other.unitPurchasePrices) {}
+Shipment::Shipment(const Shipment& other) : pImpl_(other.pImpl_) {}
 
-Shipment::Shipment(int id, int supplierId, const Date& receiptDate) : id(id), supplierId(supplierId), receiptDate(receiptDate), accepted(false) {}
+Shipment::Shipment(int id, int supplierId, const Date& receiptDate) : pImpl_(new ShipmentBody(receiptDate)) {
+    pImpl_->id = id;
+    pImpl_->supplierId = supplierId;
+    pImpl_->accepted = false;
+}
 
 Shipment& Shipment::operator=(const Shipment& other) {
-    if (this != &other) {
-        id = other.id;
-        supplierId = other.supplierId;
-        receiptDate = other.receiptDate;
-        accepted = other.accepted;
-        resources = other.resources;
-        unitPurchasePrices = other.unitPurchasePrices;
-    }
+    pImpl_ = other.pImpl_;
     return *this;
 }
 
+Shipment::~Shipment() = default;
+
 int Shipment::getId() const {
-    return id;
+    return pImpl_->id;
 }
 
 int Shipment::getSupplierId() const {
-    return supplierId;
+    return pImpl_->supplierId;
 }
 
 Date Shipment::getReceiptDate() const {
-    return receiptDate;
+    return pImpl_->receiptDate;
 }
 
 bool Shipment::isAccepted() const {
-    return accepted;
+    return pImpl_->accepted;
 }
 
 void Shipment::setId(int id) {
-    this->id = id;
+    pImpl_->id = id;
 }
 
 void Shipment::setSupplierId(int supplierId) {
-    this->supplierId = supplierId;
+    pImpl_->supplierId = supplierId;
 }
 
 void Shipment::setReceiptDate(const Date& receiptDate) {
-    this->receiptDate = receiptDate;
+    pImpl_->receiptDate = receiptDate;
 }
 
 void Shipment::setAccepted(bool accepted) {
-    this->accepted = accepted;
+    pImpl_->accepted = accepted;
 }
 
 void Shipment::addResource(int resourceId, double quantity) {
-    resources[resourceId] += quantity;
+    pImpl_->resources[resourceId] += quantity;
 }
 
 bool Shipment::removeResource(int resourceId) {
-    unitPurchasePrices.erase(resourceId);
-    return resources.erase(resourceId) > 0;
+    pImpl_->unitPurchasePrices.erase(resourceId);
+    return pImpl_->resources.erase(resourceId) > 0;
 }
 
 const std::map<int, double>& Shipment::getResources() const {
-    return resources;
+    return pImpl_->resources;
 }
 
 void Shipment::setUnitPurchasePrice(int resourceId, double price) {
-    if (resources.find(resourceId) == resources.end()) {
+    if (pImpl_->resources.find(resourceId) == pImpl_->resources.end()) {
         throw std::invalid_argument("Resource is not in the shipment.");
     }
     if (!std::isfinite(price) || price < 0.0) {
         throw std::invalid_argument("Unit purchase price must be non-negative and finite.");
     }
-    unitPurchasePrices[resourceId] = price;
+    pImpl_->unitPurchasePrices[resourceId] = price;
 }
 
 double Shipment::getUnitPurchasePrice(int resourceId) const {
-    const auto price = unitPurchasePrices.find(resourceId);
-    return price != unitPurchasePrices.end() ? price->second : 0.0;
+    const auto price = pImpl_->unitPurchasePrices.find(resourceId);
+    return price != pImpl_->unitPurchasePrices.end() ? price->second : 0.0;
 }
 
 const std::map<int, double>& Shipment::getUnitPurchasePrices() const {
-    return unitPurchasePrices;
+    return pImpl_->unitPurchasePrices;
 }
 
 bool Shipment::canBeAccepted() const {
-    return !accepted && !resources.empty();
+    return !pImpl_->accepted && !pImpl_->resources.empty();
 }
 
 bool Shipment::matchesMeasuredQuantities(const vector<double>& quantities) const {
-    if (resources.empty() || resources.size() != quantities.size()) return false;
-    map<int, double>::const_iterator item = resources.begin();
+    if (pImpl_->resources.empty() || pImpl_->resources.size() != quantities.size()) return false;
+    map<int, double>::const_iterator item = pImpl_->resources.begin();
     vector<double>::const_iterator measured = quantities.begin();
-    for (; item != resources.end(); ++item, ++measured) {
+    for (; item != pImpl_->resources.end(); ++item, ++measured) {
         if (!std::isfinite(item->second) || !std::isfinite(*measured) ||
             std::fabs(item->second - *measured) > 1e-6) return false;
     }
@@ -106,5 +104,5 @@ bool Shipment::matchesMeasuredQuantities(const vector<double>& quantities) const
 }
 
 void Shipment::accept() {
-    accepted = true;
+    pImpl_->accepted = true;
 }

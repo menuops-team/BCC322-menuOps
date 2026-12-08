@@ -10,6 +10,9 @@
 #include "BatchStatus.h"
 #include "IBatch.h"
 
+#include "HandleBody.h"
+struct BatchBody;
+
 /**
  * @class Batch
  * @brief Represents a single inventory batch associated with a resource and shipment.
@@ -17,13 +20,6 @@
 class Batch : public IBatch {
     friend class UnitBatchTests;
 private:
-    int id;
-    int resourceId;
-    int shipmentId;
-    double quantity;
-    double purchasePrice;
-    Date expirationDate;
-    BatchStatus status;
 
 public:
     Batch() = delete;
@@ -156,6 +152,9 @@ public:
      * @throws std::invalid_argument If status is invalid.
      */
     void setStatus(BatchStatus status);
+
+private:
+    Handle<BatchBody> pImpl_;
 };
 
 #endif

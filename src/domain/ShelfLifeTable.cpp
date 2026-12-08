@@ -4,38 +4,39 @@
  */
 
 #include "../include/ShelfLifeTable.h"
+#include "bodies/ShelfLifeTableBody.h"
 using namespace std;
 
-ShelfLifeTable::ShelfLifeTable() : shelfLifeDays() {}
+ShelfLifeTable::ShelfLifeTable() : pImpl_(new ShelfLifeTableBody) {}
 
-ShelfLifeTable::ShelfLifeTable(const ShelfLifeTable& other) : shelfLifeDays(other.shelfLifeDays) {}
+ShelfLifeTable::ShelfLifeTable(const ShelfLifeTable& other) : pImpl_(other.pImpl_) {}
 
 ShelfLifeTable& ShelfLifeTable::operator=(const ShelfLifeTable& other) {
-    if (this != &other) {
-        shelfLifeDays = other.shelfLifeDays;
-    }
+    pImpl_ = other.pImpl_;
     return *this;
 }
 
+ShelfLifeTable::~ShelfLifeTable() = default;
+
 void ShelfLifeTable::setShelfLife(int resourceId, int days) {
-    shelfLifeDays[resourceId] = days;
+    pImpl_->shelfLifeDays[resourceId] = days;
 }
 
 int ShelfLifeTable::getShelfLife(int resourceId) const {
-    if (shelfLifeDays.find(resourceId) != shelfLifeDays.end()) {
-        return shelfLifeDays.at(resourceId);
+    if (pImpl_->shelfLifeDays.find(resourceId) != pImpl_->shelfLifeDays.end()) {
+        return pImpl_->shelfLifeDays.at(resourceId);
     }
     return -1;
 }
 
 bool ShelfLifeTable::containsResource(int resourceId) const {
-    return shelfLifeDays.find(resourceId) != shelfLifeDays.end();
+    return pImpl_->shelfLifeDays.find(resourceId) != pImpl_->shelfLifeDays.end();
 }
 
 bool ShelfLifeTable::removeResource(int resourceId) {
-    return shelfLifeDays.erase(resourceId) > 0;
+    return pImpl_->shelfLifeDays.erase(resourceId) > 0;
 }
 
 void ShelfLifeTable::clear() {
-    shelfLifeDays.clear();
+    pImpl_->shelfLifeDays.clear();
 }

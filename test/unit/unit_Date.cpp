@@ -8,20 +8,30 @@
 #include <cassert>
 
 #include "Date.h"
+#include "bodies/DateBody.h"
+#include "bodies/BatchBody.h"
+#include "bodies/ResourceBody.h"
+#include "bodies/SupplierBody.h"
+#include "bodies/ShipmentBody.h"
+#include "bodies/ShelfLifeTableBody.h"
+#include "bodies/InventoryBody.h"
+#include "bodies/BurgerStoreBody.h"
+#include "bodies/ResourceBatchServiceBody.h"
+
 
 void UnitDateTests::unit_Date_constructor() {
     const Date date(25, 11, 2026);
-    assert(date.day == 25);
-    assert(date.month == 11);
-    assert(date.year == 2026);
+    assert(date.pImpl_->day == 25);
+    assert(date.pImpl_->month == 11);
+    assert(date.pImpl_->year == 2026);
 }
 
 void UnitDateTests::unit_Date_copyConstructor() {
     const Date original(25, 11, 2026);
     const Date copied(original);
-    assert(copied.day == 25);
-    assert(copied.month == 11);
-    assert(copied.year == 2026);
+    assert(copied.pImpl_->day == 25);
+    assert(copied.pImpl_->month == 11);
+    assert(copied.pImpl_->year == 2026);
 }
 
 void UnitDateTests::unit_Date_operatorAssignment() {
@@ -30,9 +40,9 @@ void UnitDateTests::unit_Date_operatorAssignment() {
 
     Date& result = (assigned = source);
     assert(&result == &assigned);
-    assert(assigned.day == 25);
-    assert(assigned.month == 11);
-    assert(assigned.year == 2026);
+    assert(assigned.pImpl_->day == 25);
+    assert(assigned.pImpl_->month == 11);
+    assert(assigned.pImpl_->year == 2026);
 }
 
 void UnitDateTests::unit_Date_destructor() {
@@ -60,19 +70,19 @@ void UnitDateTests::unit_Date_getYear() {
 void UnitDateTests::unit_Date_setDay() {
     Date date(1, 11, 2026);
     date.setDay(25);
-    assert(date.day == 25);
+    assert(date.pImpl_->day == 25);
 }
 
 void UnitDateTests::unit_Date_setMonth() {
     Date date(25, 1, 2026);
     date.setMonth(11);
-    assert(date.month == 11);
+    assert(date.pImpl_->month == 11);
 }
 
 void UnitDateTests::unit_Date_setYear() {
     Date date(25, 11, 2000);
     date.setYear(2026);
-    assert(date.year == 2026);
+    assert(date.pImpl_->year == 2026);
 }
 
 void UnitDateTests::unit_Date_isValid() {

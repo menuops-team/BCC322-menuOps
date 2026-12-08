@@ -6,48 +6,43 @@
 #include "Resource.h"
 
 #include <stdexcept>
+#include "bodies/ResourceBody.h"
 
 using namespace std;
 
-Resource::Resource(const Resource& other) {
-   setId(other.getId());
-    setName(other.getName()); 
-}
+Resource::Resource(const Resource& other) : pImpl_(other.pImpl_) {}
 
-Resource::Resource(int id, const std::string& name) {
+Resource::Resource(int id, const std::string& name) : pImpl_(new ResourceBody) {
     setId(id);
     setName(name);
 }
 
 Resource& Resource::operator=(const Resource& other) {
-    if (this != &other) {
-        id = other.id;
-        name = other.name;
-    }
+    pImpl_ = other.pImpl_;
     return *this;
 }
 
 Resource::~Resource() = default;
 
 int Resource::getId() const {
-    return id;
+    return pImpl_->id;
 }
 string Resource::getName() const {
-    return name;
+    return pImpl_->name;
 }
 
 void Resource::setId(int id) {
     if (id <= 0) {
         throw invalid_argument("Resource ID must be positive");
     }
-    this->id = id;
+    pImpl_->id = id;
 }
 void Resource::setName(const string& name) {
     if (name.find_first_not_of(" \t\n\r\f\v") == string::npos) {
         throw invalid_argument("Resource name must not be empty or whitespace-only");
     }
-    this->name = name;
+    pImpl_->name = name;
 }
 
-bool Resource::hasId(int id) const { return this->id == id; }
-bool Resource::hasName(const string& name) const { return this->name == name; }
+bool Resource::hasId(int id) const { return pImpl_->id == id; }
+bool Resource::hasName(const string& name) const { return pImpl_->name == name; }

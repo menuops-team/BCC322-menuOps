@@ -18,6 +18,9 @@ class BurgerStore;
 class IInventoryRepository;
 class Shipment;
 
+#include "HandleBody.h"
+struct ResourceBatchServiceBody;
+
 /**
  * @class ResourceBatchService
  * @brief Coordinates the domain operations that create and validate resources, suppliers, shipments, and batches.
@@ -25,9 +28,6 @@ class Shipment;
 class ResourceBatchService : public IResourceBatchService {
     friend class UnitResourceBatchServiceTests;
 private:
-    BurgerStore& burgerStore;
-    int nextBatchId;
-    IInventoryRepository* inventoryRepository = nullptr;
 
     std::optional<int> findResourceShelfLife(int resourceId) const;
     void requireActiveSupplier(int supplierId) const;
@@ -116,6 +116,9 @@ public:
      * @return true if all quantities match the declaration, false otherwise.
      */
     bool acceptShipment(int shipmentId, const std::vector<double>& measuredQuantities) override;
+
+private:
+    Handle<ResourceBatchServiceBody> pImpl_;
 };
 
 #endif

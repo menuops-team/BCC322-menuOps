@@ -11,6 +11,9 @@
 #include "Date.h"
 #include "IShipment.h"
 
+#include "HandleBody.h"
+struct ShipmentBody;
+
 /**
  * @class Shipment
  * @brief Represents a delivery with received quantities mapped by resource id.
@@ -19,12 +22,6 @@ class Shipment : public IShipment {
     friend class UnitShipmentTests; ///< Lets the unit tests inspect private state.
     friend class BurgerFactory;
 private:
-    int id;
-    int supplierId;
-    Date receiptDate;
-    bool accepted;
-    std::map<int, double> resources;
-    std::map<int, double> unitPurchasePrices;
 
     Shipment(const Shipment& other);
     Shipment(int id, int supplierId, const Date& receiptDate);
@@ -40,7 +37,7 @@ public:
     /**
      * @brief Destroys the shipment object.
      */
-    ~Shipment() override = default;
+    ~Shipment() override;
 
     /**
      * @brief Returns the shipment identifier.
@@ -133,6 +130,9 @@ public:
 
     /** @brief Marks this shipment as accepted after inspection. */
     void accept() override;
+
+private:
+    Handle<ShipmentBody> pImpl_;
 };
 
 #endif

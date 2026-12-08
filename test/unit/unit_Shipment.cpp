@@ -11,60 +11,70 @@
 #include "Date.h"
 #include "Shipment.h"
 #include "BurgerFactory.h"
+#include "bodies/DateBody.h"
+#include "bodies/BatchBody.h"
+#include "bodies/ResourceBody.h"
+#include "bodies/SupplierBody.h"
+#include "bodies/ShipmentBody.h"
+#include "bodies/ShelfLifeTableBody.h"
+#include "bodies/InventoryBody.h"
+#include "bodies/BurgerStoreBody.h"
+#include "bodies/ResourceBatchServiceBody.h"
+
 
 using namespace std;
 
 void UnitShipmentTests::unit_Shipment_constructor() {
     const Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
-    assert(shipment.id == 1);
-    assert(shipment.supplierId == 2);
-    assert(shipment.receiptDate == Date(25, 11, 2026));
-    assert(!shipment.accepted);
-    assert(shipment.resources.empty());
+    assert(shipment.pImpl_->id == 1);
+    assert(shipment.pImpl_->supplierId == 2);
+    assert(shipment.pImpl_->receiptDate == Date(25, 11, 2026));
+    assert(!shipment.pImpl_->accepted);
+    assert(shipment.pImpl_->resources.empty());
 }
 
 void UnitShipmentTests::unit_Shipment_copyConstructor() {
     Shipment original = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
-    original.accepted = true;
-    original.resources[10] = 5.5;
+    original.pImpl_->accepted = true;
+    original.pImpl_->resources[10] = 5.5;
 
     Shipment copied = BurgerFactory::copyShipmentValue(original);
-    assert(copied.id == 1);
-    assert(copied.supplierId == 2);
-    assert(copied.receiptDate == Date(25, 11, 2026));
-    assert(copied.accepted);
-    assert(copied.resources.size() == 1);
-    assert(copied.resources.at(10) == 5.5);
+    assert(copied.pImpl_->id == 1);
+    assert(copied.pImpl_->supplierId == 2);
+    assert(copied.pImpl_->receiptDate == Date(25, 11, 2026));
+    assert(copied.pImpl_->accepted);
+    assert(copied.pImpl_->resources.size() == 1);
+    assert(copied.pImpl_->resources.at(10) == 5.5);
 
     // the copy is independent from the original
-    copied.resources[20] = 1.0;
-    copied.id = 9;
-    assert(original.resources.size() == 1);
-    assert(original.id == 1);
+    copied.pImpl_->resources[20] = 1.0;
+    copied.pImpl_->id = 9;
+    assert(original.pImpl_->resources.size() == 1);
+    assert(original.pImpl_->id == 1);
 }
 
 void UnitShipmentTests::unit_Shipment_operatorAssignment() {
     Shipment assigned = BurgerFactory::createShipmentDraft(1, 2, Date(1, 1, 2000));
-    assigned.resources[99] = 1.0;
+    assigned.pImpl_->resources[99] = 1.0;
 
     Shipment source = BurgerFactory::createShipmentDraft(5, 6, Date(25, 11, 2026));
-    source.accepted = true;
-    source.resources[10] = 5.5;
+    source.pImpl_->accepted = true;
+    source.pImpl_->resources[10] = 5.5;
 
     Shipment& result = (assigned = source);
     assert(&result == &assigned);
-    assert(assigned.id == 5);
-    assert(assigned.supplierId == 6);
-    assert(assigned.receiptDate == Date(25, 11, 2026));
-    assert(assigned.accepted);
-    assert(assigned.resources.size() == 1);
-    assert(assigned.resources.at(10) == 5.5);
+    assert(assigned.pImpl_->id == 5);
+    assert(assigned.pImpl_->supplierId == 6);
+    assert(assigned.pImpl_->receiptDate == Date(25, 11, 2026));
+    assert(assigned.pImpl_->accepted);
+    assert(assigned.pImpl_->resources.size() == 1);
+    assert(assigned.pImpl_->resources.at(10) == 5.5);
 
     // self-assignment keeps the content
     Shipment& self = assigned;
     assigned = self;
-    assert(assigned.id == 5);
-    assert(assigned.resources.size() == 1);
+    assert(assigned.pImpl_->id == 5);
+    assert(assigned.pImpl_->resources.size() == 1);
 }
 
 void UnitShipmentTests::unit_Shipment_destructor() {
@@ -79,105 +89,105 @@ void UnitShipmentTests::unit_Shipment_destructor() {
 
 void UnitShipmentTests::unit_Shipment_getId() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
-    shipment.id = 7;
+    shipment.pImpl_->id = 7;
     assert(shipment.getId() == 7);
 }
 
 void UnitShipmentTests::unit_Shipment_getSupplierId() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
-    shipment.supplierId = 8;
+    shipment.pImpl_->supplierId = 8;
     assert(shipment.getSupplierId() == 8);
 }
 
 void UnitShipmentTests::unit_Shipment_getReceiptDate() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(1, 1, 2000));
-    shipment.receiptDate = Date(25, 11, 2026);
+    shipment.pImpl_->receiptDate = Date(25, 11, 2026);
     assert(shipment.getReceiptDate() == Date(25, 11, 2026));
 }
 
 void UnitShipmentTests::unit_Shipment_isAccepted() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
-    shipment.accepted = false;
+    shipment.pImpl_->accepted = false;
     assert(!shipment.isAccepted());
 
-    shipment.accepted = true;
+    shipment.pImpl_->accepted = true;
     assert(shipment.isAccepted());
 }
 
 void UnitShipmentTests::unit_Shipment_setId() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     shipment.setId(30);
-    assert(shipment.id == 30);
+    assert(shipment.pImpl_->id == 30);
 }
 
 void UnitShipmentTests::unit_Shipment_setSupplierId() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     shipment.setSupplierId(40);
-    assert(shipment.supplierId == 40);
+    assert(shipment.pImpl_->supplierId == 40);
 }
 
 void UnitShipmentTests::unit_Shipment_setReceiptDate() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(1, 1, 2000));
     shipment.setReceiptDate(Date(25, 11, 2026));
-    assert(shipment.receiptDate == Date(25, 11, 2026));
+    assert(shipment.pImpl_->receiptDate == Date(25, 11, 2026));
 }
 
 void UnitShipmentTests::unit_Shipment_setAccepted() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
 
     shipment.setAccepted(true);
-    assert(shipment.accepted);
+    assert(shipment.pImpl_->accepted);
 
     shipment.setAccepted(false);
-    assert(!shipment.accepted);
+    assert(!shipment.pImpl_->accepted);
 }
 
 void UnitShipmentTests::unit_Shipment_addResource() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
 
     shipment.addResource(10, 5.5);
-    assert(shipment.resources.size() == 1);
-    assert(shipment.resources.at(10) == 5.5);
+    assert(shipment.pImpl_->resources.size() == 1);
+    assert(shipment.pImpl_->resources.at(10) == 5.5);
 
     // different resource creates another entry
     shipment.addResource(20, 3.0);
-    assert(shipment.resources.size() == 2);
-    assert(shipment.resources.at(20) == 3.0);
+    assert(shipment.pImpl_->resources.size() == 2);
+    assert(shipment.pImpl_->resources.at(20) == 3.0);
 
     // same resource accumulates the quantity
     shipment.addResource(10, 4.5);
-    assert(shipment.resources.size() == 2);
-    assert(shipment.resources.at(10) == 10.0);
+    assert(shipment.pImpl_->resources.size() == 2);
+    assert(shipment.pImpl_->resources.at(10) == 10.0);
 }
 
 void UnitShipmentTests::unit_Shipment_removeResource() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
-    shipment.resources[10] = 5.5;
-    shipment.resources[20] = 3.0;
+    shipment.pImpl_->resources[10] = 5.5;
+    shipment.pImpl_->resources[20] = 3.0;
 
     assert(shipment.removeResource(10));
-    assert(shipment.resources.size() == 1);
-    assert(shipment.resources.count(10) == 0);
-    assert(shipment.resources.count(20) == 1);
+    assert(shipment.pImpl_->resources.size() == 1);
+    assert(shipment.pImpl_->resources.count(10) == 0);
+    assert(shipment.pImpl_->resources.count(20) == 1);
 
     // unknown resource or already removed
     assert(!shipment.removeResource(10));
     assert(!shipment.removeResource(99));
-    assert(shipment.resources.size() == 1);
+    assert(shipment.pImpl_->resources.size() == 1);
 
     assert(shipment.removeResource(20));
-    assert(shipment.resources.empty());
+    assert(shipment.pImpl_->resources.empty());
 }
 
 void UnitShipmentTests::unit_Shipment_getResources() {
     Shipment shipment = BurgerFactory::createShipmentDraft(1, 2, Date(25, 11, 2026));
     assert(shipment.getResources().empty());
 
-    shipment.resources[10] = 5.5;
-    shipment.resources[20] = 3.0;
+    shipment.pImpl_->resources[10] = 5.5;
+    shipment.pImpl_->resources[20] = 3.0;
 
     const map<int, double>& resources = shipment.getResources();
-    assert(&resources == &shipment.resources);
+    assert(&resources == &shipment.pImpl_->resources);
     assert(resources.size() == 2);
     assert(resources.at(10) == 5.5);
     assert(resources.at(20) == 3.0);

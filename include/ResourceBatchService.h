@@ -6,6 +6,7 @@
 #ifndef RESOURCEBATCHSERVICE_H
 #define RESOURCEBATCHSERVICE_H
 
+#include <optional>
 #include <string>
 #include <vector>
 #include "Date.h"
@@ -14,6 +15,7 @@
 #include "ShipmentDraft.h"
 
 class BurgerStore;
+class IInventoryRepository;
 class Shipment;
 
 /**
@@ -25,6 +27,9 @@ class ResourceBatchService : public IResourceBatchService {
 private:
     BurgerStore& burgerStore;
     int nextBatchId;
+    IInventoryRepository* resourceRepository = nullptr;
+
+    std::optional<int> findResourceShelfLife(int resourceId) const;
 
 public:
     /**
@@ -32,6 +37,8 @@ public:
      * @param burger Domain instance to operate on.
      */
     explicit ResourceBatchService(BurgerStore& burger);
+
+    ResourceBatchService(BurgerStore& burger, IInventoryRepository& resources);
 
     ResourceBatchService(const ResourceBatchService&) = delete;
     ResourceBatchService& operator=(const ResourceBatchService&) = delete;

@@ -1,6 +1,7 @@
 #include "ResourceBatchQueryService.h"
 
 #include "BurgerStore.h"
+#include "IInventoryRepository.h"
 #include "Resource.h"
 #include "Supplier.h"
 #include "Shipment.h"
@@ -9,7 +10,15 @@
 ResourceBatchQueryService::ResourceBatchQueryService(const BurgerStore& store)
     : store_(store) {}
 
+ResourceBatchQueryService::ResourceBatchQueryService(const BurgerStore& store,
+                                                     const IInventoryRepository& resources)
+    : store_(store), resourceRepository_(&resources) {}
+
 std::vector<ResourceView> ResourceBatchQueryService::getResources() const {
+    if (resourceRepository_) {
+        return resourceRepository_->getResources();
+    }
+
     std::vector<ResourceView> result;
     for (const Resource* resource : store_.getResources()) {
         result.push_back({resource->getId(), resource->getName()});

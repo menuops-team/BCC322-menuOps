@@ -12,15 +12,15 @@ Para a especificação completa de requisitos, atores, serviços e critérios de
 
 ## Instalação
 
-Pré-requisitos para o desktop: Qt 6 Widgets, CMake e compilador C++17 compatível com a instalação do Qt. Para os alvos de teste do Makefile: GNU `make` e `g++`.
+Pré-requisitos para o desktop e o teste de persistência: CMake, SQLite 3.35 ou mais recente com os arquivos de desenvolvimento e compilador C++17. O desktop também precisa de Qt 6 Widgets. Os alvos unitário e funcional do Makefile usam GNU `make` e `g++`.
 
 OS X & Linux:
 
 ```sh
 # Debian/Ubuntu
-sudo apt install g++ make git cmake ninja-build qt6-base-dev
+sudo apt install g++ make git cmake ninja-build qt6-base-dev libsqlite3-dev
 # Fedora/RHEL
-sudo dnf install gcc-c++ make git cmake ninja-build qt6-qtbase-devel
+sudo dnf install gcc-c++ make git cmake ninja-build qt6-qtbase-devel sqlite-devel
 git clone https://github.com/yuri4417/BCC322_menuOPS
 make build
 ```
@@ -28,7 +28,7 @@ make build
 Windows:
 
 ```sh
-# Instale Qt 6 (Widgets + MinGW compatível), CMake e GNU make.
+# Instale Qt 6 (Widgets + MinGW compatível), CMake, GNU make e SQLite.
 # Use um terminal com essas ferramentas disponíveis no PATH:
 git clone https://github.com/yuri4417/BCC322_menuOPS
 make build
@@ -51,7 +51,8 @@ cmake -S . -B build-core -DMENUOPS_BUILD_DESKTOP=OFF
 cmake --build build-core --target menuops_core
 ```
 
-O código está separado em `src/presentation/qt/`, `src/domain/` e `src/application/`. `app/main.cpp` compõe os serviços e injeta as portas de comando e consulta na janela. A interface permite cadastrar recursos e fornecedores, registrar e conferir remessas, configurar validades e consultar/priorizar lotes. As telas usam `IResourceBatchService` e `IResourceBatchQueries`, sem acessar `BurgerStore` diretamente. A persistência ainda não foi implementada; os dados ficam em memória e adaptadores futuros poderão ser adicionados em `src/persistence/`. A Visão geral permanece como espaço reservado.
+O código está separado em `src/presentation/qt/`, `src/domain/`, `src/application/` e `src/persistence/`. `app/main.cpp` compõe os serviços e injeta as portas de comando e consulta na janela. A interface permite cadastrar recursos e fornecedores, registrar e conferir remessas, configurar validades e consultar/priorizar lotes. O cadastro, a listagem e a vida útil dos insumos usam SQLite. O aplicativo cria `menuops.sqlite3` na pasta local de dados do MenuOps (normalmente `~/.local/share/MenuOps/` no Linux) e aplica a [migração inicial](db/migrations/001_create_resources.sql) na primeira abertura. Fornecedores, cargas e lotes são mantidos em memória. A Visão geral permanece como espaço reservado.
+
 ## Exemplo de uso
 
 Compilar a aplicação:
@@ -66,6 +67,7 @@ Rodar as suítes de teste:
 ```sh
 make run_unit
 make run_func
+make run_db
 ```
 
 Gerar a biblioteca dinâmica e o executável vinculado a ela:
@@ -89,6 +91,7 @@ make build       # configura e compila o aplicativo desktop Qt com CMake
 make run         # compila e executa o aplicativo desktop Qt
 make run_unit    # compila e executa os testes unitários (test/unit)
 make run_func    # compila e executa os testes funcionais (test/func)
+make run_db      # executa o teste de integração do SQLite com CTest
 make build_o     # gera os objetos bin/*.o
 make build_a     # gera a biblioteca estática bin/app.a
 make build_so    # gera a biblioteca compartilhada bin/app.so (Linux)

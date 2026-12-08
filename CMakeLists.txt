@@ -15,9 +15,23 @@ target_include_directories(menuops_core PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 target_compile_features(menuops_core PUBLIC cxx_std_17)
 
+find_package(SQLite3 3.35 REQUIRED)
+if(TARGET SQLite3::SQLite3)
+    set(MENUOPS_SQLITE_TARGET SQLite3::SQLite3)
+else()
+    set(MENUOPS_SQLITE_TARGET SQLite::SQLite3)
+endif()
+set(MENUOPS_RESOURCE_MIGRATION "${CMAKE_CURRENT_SOURCE_DIR}/db/migrations/001_create_resources.sql")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${MENUOPS_RESOURCE_MIGRATION}")
+file(READ "${MENUOPS_RESOURCE_MIGRATION}" MENUOPS_RESOURCE_MIGRATION_SQL)
+configure_file(src/persistence/SqliteSchema.h.in generated/SqliteSchema.h @ONLY)
+
+add_library(menuops_sqlite src/persistence/SqliteInventoryRepository.cpp)
+target_include_directories(menuops_sqlite PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_link_libraries(menuops_sqlite PUBLIC menuops_core PRIVATE "${MENUOPS_SQLITE_TARGET}")
+
 if(MENUOPS_BUILD_DESKTOP)
     find_package(Qt6 REQUIRED COMPONENTS Widgets)
-    set(CMAKE_AUTOMOC ON)
 
     add_executable(menuops_desktop
         app/main.cpp
@@ -30,6 +44,13 @@ if(MENUOPS_BUILD_DESKTOP)
         src/presentation/qt/InventoryPage.cpp
         src/presentation/qt/InventoryPage.h)
     target_include_directories(menuops_desktop PRIVATE src/presentation/qt)
-    set_target_properties(menuops_desktop PROPERTIES OUTPUT_NAME menuops)
-    target_link_libraries(menuops_desktop PRIVATE menuops_core Qt6::Widgets)
+    set_target_properties(menuops_desktop PROPERTIES AUTOMOC ON OUTPUT_NAME menuops)
+    target_link_libraries(menuops_desktop PRIVATE menuops_sqlite Qt6::Widgets)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(test_sqlite_inventory test/integration/sqlite_inventory.cpp)
+    target_link_libraries(test_sqlite_inventory PRIVATE menuops_sqlite)
+    add_test(NAME sqlite_inventory COMMAND test_sqlite_inventory)
 endif()

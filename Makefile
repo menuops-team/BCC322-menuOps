@@ -27,6 +27,11 @@ build_func:
 run_func: build_func
 	./bin/func_testes
 
+run_db:
+	$(CMAKE) -S . -B build-core -DMENUOPS_BUILD_DESKTOP=OFF -DBUILD_TESTING=ON
+	$(CMAKE) --build build-core --target test_sqlite_inventory
+	cd build-core && ctest --output-on-failure
+
 build_o:
 	mkdir -p bin
 	g++ -Wall -std=c++17 -Iinclude -Isrc -c $(SRC)
@@ -43,7 +48,7 @@ build_dll: build_o
 
 build_dll_app: build_dll build
 
-.PHONY: docs build run build_unit run_unit build_func run_func build_dll_app build_o build_a build_so build_dll clean
+.PHONY: docs build run build_unit run_unit build_func run_func run_db build_dll_app build_o build_a build_so build_dll clean
 docs:
 	doxygen Doxyfile
 

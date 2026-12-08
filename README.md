@@ -48,7 +48,7 @@ No Windows, execute `build-qt/menuops.exe` (ou `build-qt/Debug/menuops.exe`, con
 
 ```sh
 cmake -S . -B build-core -DMENUOPS_BUILD_DESKTOP=OFF
-cmake --build build-core --target menuops_core
+cmake --build build-core --target LN
 ```
 
 O código está separado em `src/presentation/qt/`, `src/domain/`, `src/application/` e `src/persistence/`. `app/main.cpp` compõe os serviços e injeta as portas de comando e consulta na janela. A interface permite cadastrar recursos e fornecedores, registrar e conferir remessas, configurar validades e consultar/priorizar lotes. Em Recebimentos, informe o preço de compra por unidade declarada de cada item. O SQLite guarda esse preço na remessa e no lote aberto a partir do item. Itens de remessas gravadas antes desse campo recebem o valor inicial zero. O aplicativo cria `menuops.sqlite3` na pasta local de dados do MenuOps (normalmente `~/.local/share/MenuOps/` no Linux) e garante as tabelas do [esquema inicial](db/migrations/001_create_schema.sql) ao abrir o banco. A Visão geral permanece como espaço reservado.
@@ -94,8 +94,7 @@ make run_func    # compila e executa os testes funcionais (test/func)
 make run_db      # executa o teste de integração do SQLite com CTest
 make build_o     # gera os objetos bin/*.o
 make build_a     # gera a biblioteca estática bin/app.a
-make build_so    # gera a biblioteca compartilhada bin/app.so (Linux)
-make build_dll   # gera a biblioteca dinâmica bin/app.dll (Windows)
+make build_dll   # gera LN, DA e GUI (.dll ou .so) e o executável em build-qt/
 make clean       # remove os binários de bin/
 ```
 

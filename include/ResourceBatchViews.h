@@ -28,6 +28,7 @@ struct ShipmentView {
     Date receiptDate;
     bool accepted;
     std::map<int, double> resources;
+    std::map<int, double> unitPurchasePrices;
 };
 
 struct BatchView {

@@ -65,7 +65,7 @@ InventoryPage::InventoryPage(IResourceBatchService& commands, IResourceBatchQuer
     actions->addWidget(reevaluate);
 
     model_->setHorizontalHeaderLabels({QStringLiteral("Lote"), QStringLiteral("Recurso"),
-        QStringLiteral("Remessa"), QStringLiteral("Quantidade"), QStringLiteral("Preço"),
+        QStringLiteral("Remessa"), QStringLiteral("Quantidade"), QStringLiteral("Preço unitário (R$)"),
         QStringLiteral("Validade"), QStringLiteral("Situação")});
     auto* table = new QTableView(this);
     table->setModel(model_);

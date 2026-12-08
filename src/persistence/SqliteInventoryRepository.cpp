@@ -82,6 +82,21 @@ bool updateReturnedRow(sqlite3* database, sqlite3_stmt* statement) {
     return true;
 }
 
+void ensureShipmentItemPrices(sqlite3* database) {
+    {
+        const auto statement = prepare(database,
+            "SELECT 1 FROM pragma_table_info('shipment_items') WHERE name = 'unit_purchase_price'");
+        const int result = sqlite3_step(statement.get());
+        if (result == SQLITE_ROW) return;
+        checkResult(database, result, SQLITE_DONE);
+    }
+
+    execute(database, R"sql(
+        ALTER TABLE shipment_items ADD COLUMN unit_purchase_price REAL NOT NULL DEFAULT 0
+            CHECK (unit_purchase_price >= 0 AND unit_purchase_price <= 1.7976931348623157e308)
+    )sql");
+}
+
 void migrate(sqlite3* database) {
     WriteTransaction transaction(database);
     int version;
@@ -97,6 +112,7 @@ void migrate(sqlite3* database) {
 
     // Earlier development builds created only part of the initial schema.
     execute(database, initialSchema);
+    ensureShipmentItemPrices(database);
     if (version == 0) {
         execute(database, "PRAGMA user_version = 1");
     }
@@ -146,7 +162,7 @@ Date readDate(sqlite3_stmt* statement, int column) {
 }
 
 constexpr char shipmentRows[] =
-    "SELECT s.id, s.supplier_id, s.receipt_date, s.accepted, i.resource_id, i.quantity "
+    "SELECT s.id, s.supplier_id, s.receipt_date, s.accepted, i.resource_id, i.quantity, i.unit_purchase_price "
     "FROM shipments s LEFT JOIN shipment_items i ON i.shipment_id = s.id ";
 
 std::vector<ShipmentView> readShipments(sqlite3* database, sqlite3_stmt* statement) {
@@ -156,11 +172,12 @@ std::vector<ShipmentView> readShipments(sqlite3* database, sqlite3_stmt* stateme
         const int shipmentId = sqlite3_column_int(statement, 0);
         if (shipments.empty() || shipments.back().id != shipmentId) {
             shipments.push_back({shipmentId, sqlite3_column_int(statement, 1), readDate(statement, 2),
-                                 sqlite3_column_int(statement, 3) != 0, {}});
+                                 sqlite3_column_int(statement, 3) != 0, {}, {}});
         }
         if (sqlite3_column_type(statement, 4) != SQLITE_NULL) {
-            shipments.back().resources.emplace(sqlite3_column_int(statement, 4),
-                                               sqlite3_column_double(statement, 5));
+            const int resourceId = sqlite3_column_int(statement, 4);
+            shipments.back().resources.emplace(resourceId, sqlite3_column_double(statement, 5));
+            shipments.back().unitPurchasePrices.emplace(resourceId, sqlite3_column_double(statement, 6));
         }
         result = sqlite3_step(statement);
     }
@@ -309,11 +326,12 @@ int SqliteInventoryRepository::insertShipment(const Shipment& shipment) {
     const int shipmentId = insertAndGetId(database, statement.get());
 
     const auto insertItem = prepare(database,
-        "INSERT INTO shipment_items(shipment_id, resource_id, quantity) VALUES (?, ?, ?)");
+        "INSERT INTO shipment_items(shipment_id, resource_id, quantity, unit_purchase_price) VALUES (?, ?, ?, ?)");
     checkResult(database, sqlite3_bind_int(insertItem.get(), 1, shipmentId));
     for (const auto& [resourceId, quantity] : shipment.getResources()) {
         checkResult(database, sqlite3_bind_int(insertItem.get(), 2, resourceId));
         checkResult(database, sqlite3_bind_double(insertItem.get(), 3, quantity));
+        checkResult(database, sqlite3_bind_double(insertItem.get(), 4, shipment.getUnitPurchasePrice(resourceId)));
         checkResult(database, sqlite3_step(insertItem.get()), SQLITE_DONE);
         checkResult(database, sqlite3_reset(insertItem.get()));
     }
@@ -338,6 +356,7 @@ std::unique_ptr<Shipment> SqliteInventoryRepository::findShipment(int shipmentId
                                                                      saved.receiptDate));
     for (const auto& [resourceId, quantity] : saved.resources) {
         shipment->addResource(resourceId, quantity);
+        shipment->setUnitPurchasePrice(resourceId, saved.unitPurchasePrices.at(resourceId));
     }
     shipment->setAccepted(saved.accepted);
     return shipment;

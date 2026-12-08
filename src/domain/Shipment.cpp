@@ -5,9 +5,12 @@
 
 #include "../include/Shipment.h"
 #include <cmath>
+#include <stdexcept>
 using namespace std;
 
-Shipment::Shipment(const Shipment& other) : id(other.id), supplierId(other.supplierId), receiptDate(other.receiptDate), accepted(other.accepted), resources(other.resources) {}
+Shipment::Shipment(const Shipment& other)
+    : id(other.id), supplierId(other.supplierId), receiptDate(other.receiptDate),
+      accepted(other.accepted), resources(other.resources), unitPurchasePrices(other.unitPurchasePrices) {}
 
 Shipment::Shipment(int id, int supplierId, const Date& receiptDate) : id(id), supplierId(supplierId), receiptDate(receiptDate), accepted(false) {}
 
@@ -18,6 +21,7 @@ Shipment& Shipment::operator=(const Shipment& other) {
         receiptDate = other.receiptDate;
         accepted = other.accepted;
         resources = other.resources;
+        unitPurchasePrices = other.unitPurchasePrices;
     }
     return *this;
 }
@@ -59,11 +63,31 @@ void Shipment::addResource(int resourceId, double quantity) {
 }
 
 bool Shipment::removeResource(int resourceId) {
+    unitPurchasePrices.erase(resourceId);
     return resources.erase(resourceId) > 0;
 }
 
 const std::map<int, double>& Shipment::getResources() const {
     return resources;
+}
+
+void Shipment::setUnitPurchasePrice(int resourceId, double price) {
+    if (resources.find(resourceId) == resources.end()) {
+        throw std::invalid_argument("Resource is not in the shipment.");
+    }
+    if (!std::isfinite(price) || price < 0.0) {
+        throw std::invalid_argument("Unit purchase price must be non-negative and finite.");
+    }
+    unitPurchasePrices[resourceId] = price;
+}
+
+double Shipment::getUnitPurchasePrice(int resourceId) const {
+    const auto price = unitPurchasePrices.find(resourceId);
+    return price != unitPurchasePrices.end() ? price->second : 0.0;
+}
+
+const std::map<int, double>& Shipment::getUnitPurchasePrices() const {
+    return unitPurchasePrices;
 }
 
 bool Shipment::canBeAccepted() const {

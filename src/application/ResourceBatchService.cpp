@@ -68,9 +68,6 @@ Date addDays(const Date& date, int days) {
 /** @brief Number of days within which a usable batch is considered near expiration. */
 const int NEAR_EXPIRATION_DAYS = 3;
 
-/** @brief Placeholder purchase price while shipments do not provide batch prices. */
-const double UNKNOWN_PURCHASE_PRICE = 0.0;
-
 /**
  * @brief Calculates the signed number of days between two dates.
  * @param from Start date.
@@ -228,6 +225,9 @@ int ResourceBatchService::createShipment(const ShipmentDraft& draft) {
     for (const auto& item : draft.resources) {
         shipment.addResource(item.first, item.second);
     }
+    for (const auto& [resourceId, price] : draft.unitPurchasePrices) {
+        shipment.setUnitPurchasePrice(resourceId, price);
+    }
     return createShipment(shipment);
 }
 int ResourceBatchService::createShipment(const Shipment& shipment) {
@@ -322,7 +322,7 @@ std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
     auto shelfLife = shelfLives.cbegin();
     for (const auto& [resourceId, quantity] : items) {
         created.emplace_back(batchId++, resourceId, shipmentId, quantity,
-                             UNKNOWN_PURCHASE_PRICE, addDays(receipt, *shelfLife),
+                             shipment->getUnitPurchasePrice(resourceId), addDays(receipt, *shelfLife),
                              BatchStatus::AVAILABLE);
         ++shelfLife;
     }

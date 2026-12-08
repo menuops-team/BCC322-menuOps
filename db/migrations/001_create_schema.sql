@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS shipment_items (
     shipment_id INTEGER NOT NULL REFERENCES shipments(id) ON DELETE CASCADE,
     resource_id INTEGER NOT NULL REFERENCES resources(id),
     quantity REAL NOT NULL CHECK (quantity > 0 AND quantity <= 1.7976931348623157e308),
+    unit_purchase_price REAL NOT NULL DEFAULT 0
+        CHECK (unit_purchase_price >= 0 AND unit_purchase_price <= 1.7976931348623157e308),
     PRIMARY KEY (shipment_id, resource_id)
 );
 

@@ -49,7 +49,7 @@ std::vector<ShipmentView> ResourceBatchQueryService::getShipments() const {
     for (const Shipment* shipment : store_.getShipments()) {
         result.push_back({shipment->getId(), shipment->getSupplierId(),
                           shipment->getReceiptDate(), shipment->isAccepted(),
-                          shipment->getResources()});
+                          shipment->getResources(), shipment->getUnitPurchasePrices()});
     }
     return result;
 }

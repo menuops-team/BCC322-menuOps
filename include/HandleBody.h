@@ -2,7 +2,7 @@
  \file Bridge.h
  \brief The classes Handle and Body implements "bridge" design pattern (also known as 
 	"handle/body idiom").The class Body was implemented based on the class teCounted
-	writed by Ricardo Cartaxo and Gilberto Cï¿½mara and founded in the geographic library TerraLib.
+	writed by Ricardo Cartaxo and Gilberto Câmara and founded in the geographic library TerraLib.
  \author Prof. Tiago Garcia de Senna Carneiro - UFOP, MG, Brazil
 */
 
@@ -23,16 +23,16 @@ class Handle
 public:	
 
 	/// constructor
-	Handle<T>( ){  
+	Handle( ){  
 		pImpl_ = new T; 
         pImpl_->attach();  
 	}
 	
 	/// Destructor
-	virtual ~Handle<T>(){ pImpl_->detach(); 	}
+	virtual ~Handle(){ pImpl_->detach(); 	}
 
 	/// copy constructor 
-	Handle<T>( const Handle& hd ):pImpl_( hd.pImpl_ ) { pImpl_->attach();  }
+	Handle( const Handle& hd ):pImpl_( hd.pImpl_ ) { pImpl_->attach();  }
 
 	/// assignment operator
 	Handle<T>& operator=( const Handle& hd) {
@@ -46,7 +46,7 @@ public:
 	}
 protected:
 
-	/// referï¿½ncia para a implementaï¿½ï¿½o
+	/// referência para a implementação
 	T *pImpl_; 
 };
 
@@ -54,7 +54,7 @@ protected:
  * \brief
  * 
  * The class Implementation was implemented based on the class teCounted writed by Ricardo Cartaxo 
- * and Gilberto Cï¿½mara and founded in the geographic library TerraLib.
+ * and Gilberto Câmara and founded in the geographic library TerraLib.
  */
 
 class Body

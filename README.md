@@ -12,15 +12,15 @@ Para a especificação completa de requisitos, atores, serviços e critérios de
 
 ## Instalação
 
-Pré-requisitos: `g++` com suporte a C++17, GNU `make` e `git`.
+Pré-requisitos para o desktop e o teste de persistência: CMake, SQLite 3.35 ou mais recente com os arquivos de desenvolvimento e compilador C++17. O desktop também precisa de Qt 6 Widgets. Os alvos unitário e funcional do Makefile usam GNU `make` e `g++`.
 
 OS X & Linux:
 
 ```sh
 # Debian/Ubuntu
-sudo apt install g++ make git
+sudo apt install g++ make git cmake ninja-build qt6-base-dev libsqlite3-dev
 # Fedora/RHEL
-sudo dnf install gcc-c++ make git
+sudo dnf install gcc-c++ make git cmake ninja-build qt6-qtbase-devel sqlite-devel
 git clone https://github.com/yuri4417/BCC322_menuOPS
 make build
 ```
@@ -28,11 +28,30 @@ make build
 Windows:
 
 ```sh
-# Instale o MSYS2 com mingw-w64 (g++) e make,
-# e execute os comandos abaixo no terminal Git Bash/MSYS2:
+# Instale Qt 6 (Widgets + MinGW compatível), CMake, GNU make e SQLite.
+# Use um terminal com essas ferramentas disponíveis no PATH:
 git clone https://github.com/yuri4417/BCC322_menuOPS
 make build
 ```
+
+## Aplicação Qt e camadas
+
+A aplicação desktop usa Qt 6 Widgets e o framework `menuops_core` permanece independente de Qt. Para compilar e iniciar o desktop:
+
+```sh
+cmake -S . -B build-qt
+cmake --build build-qt
+./build-qt/menuops
+```
+
+No Windows, execute `build-qt/menuops.exe` (ou `build-qt/Debug/menuops.exe`, conforme o gerador). Para compilar apenas a camada de negócio sem Qt:
+
+```sh
+cmake -S . -B build-core -DMENUOPS_BUILD_DESKTOP=OFF
+cmake --build build-core --target LN
+```
+
+O código está separado em `src/presentation/qt/`, `src/domain/`, `src/application/` e `src/persistence/`. `app/main.cpp` compõe os serviços e injeta as portas de comando e consulta na janela. A interface permite cadastrar recursos e fornecedores, registrar e conferir remessas, configurar validades e consultar/priorizar lotes. Em Recebimentos, informe o preço de compra por unidade declarada de cada item. O SQLite guarda esse preço na remessa e no lote aberto a partir do item. Itens de remessas gravadas antes desse campo recebem o valor inicial zero. O aplicativo cria `menuops.sqlite3` na pasta local de dados do MenuOps (normalmente `~/.local/share/MenuOps/` no Linux) e garante as tabelas do [esquema inicial](db/migrations/001_create_schema.sql) ao abrir o banco. A Visão geral permanece como espaço reservado.
 
 ## Exemplo de uso
 
@@ -48,6 +67,7 @@ Rodar as suítes de teste:
 ```sh
 make run_unit
 make run_func
+make run_db
 ```
 
 Gerar a biblioteca dinâmica e o executável vinculado a ela:
@@ -67,14 +87,14 @@ make clean
 Instale as dependências de desenvolvimento (`g++`, `make`, `git` — ver seção de instalação) e use os alvos do `Makefile` para compilar e testar, nas plataformas Linux e Windows (via Git Bash/MSYS2):
 
 ```sh
-make build       # compila src/*.cpp -> bin/app(.exe)
-make run         # compila e executa a aplicação
+make build       # configura e compila o aplicativo desktop Qt com CMake
+make run         # compila e executa o aplicativo desktop Qt
 make run_unit    # compila e executa os testes unitários (test/unit)
 make run_func    # compila e executa os testes funcionais (test/func)
+make run_db      # executa o teste de integração do SQLite com CTest
 make build_o     # gera os objetos bin/*.o
 make build_a     # gera a biblioteca estática bin/app.a
-make build_so    # gera a biblioteca compartilhada bin/app.so (Linux)
-make build_dll   # gera a biblioteca dinâmica bin/app.dll (Windows)
+make build_dll   # gera LN, DA e GUI (.dll ou .so) e o executável em build-qt/
 make clean       # remove os binários de bin/
 ```
 

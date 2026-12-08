@@ -9,3 +9,7 @@
 
 /bin/*
 !/bin/.gitkeep
+
+/build-qt/
+/build-core/
+/build/

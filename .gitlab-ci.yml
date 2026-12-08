@@ -5,9 +5,21 @@ stages:
 build:
   stage: build
   image: gcc:14
+  variables:
+    DEBIAN_FRONTEND: noninteractive
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y --no-install-recommends cmake qt6-base-dev libsqlite3-dev
   script:
-    - make clean
-    - make build
+    - cmake --version
+    - cmake -S . -B build-qt -DCMAKE_BUILD_TYPE=Release -DMENUOPS_BUILD_DESKTOP=ON
+    - cmake --build build-qt --parallel "$(nproc)"
+    - ctest --test-dir build-qt --output-on-failure
+  artifacts:
+    paths:
+      - build-qt/menuops
+      - build-qt/*.so
+    expire_in: 1 week
 
 functional_tests:
   stage: functional_test
@@ -15,4 +27,4 @@ functional_tests:
   script:
     - make run_func
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "staging"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev"'

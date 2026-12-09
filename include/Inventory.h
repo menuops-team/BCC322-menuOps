@@ -17,6 +17,7 @@ struct InventoryBody;
  * @brief Represents a list of batches that form the current stock state.
  */
 class Inventory : public Handle<InventoryBody> {
+    friend class UnitHandleBodyTests;
     friend class UnitInventoryTests; ///< Lets the unit tests inspect private state.
 private:
 

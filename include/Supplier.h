@@ -9,20 +9,17 @@
 #include <string>
 #include "ISupplier.h"
 
+#include "HandleBody.h"
+struct SupplierBody;
+
 /**
  * @class Supplier
  * @brief Represents a supplier that can provide resources and shipments.
  */
-class Supplier : public ISupplier {
+class Supplier : public ISupplier, public Handle<SupplierBody> {
     friend class UnitSupplierTests; ///< Lets the unit tests inspect private state.
     friend class BurgerFactory;
 private:
-    int id;
-    std::string name;
-    std::string cnpj;
-    std::string contact;
-    std::string deliveryTerms;
-    bool active;
 
     Supplier(const Supplier& other);
     Supplier(int id, const std::string& name, const std::string& cnpj,
@@ -39,7 +36,7 @@ public:
     /**
      * @brief Destroys the supplier object.
      */
-    ~Supplier() override = default;
+    ~Supplier() override;
 
     /**
      * @brief Returns the supplier identifier.
@@ -118,6 +115,7 @@ public:
      * @param active true to enable the supplier, false to disable it.
      */
     void setActive(bool active);
+
 };
 
 #endif

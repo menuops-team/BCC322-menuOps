@@ -9,17 +9,20 @@
 #include <vector>
 #include "Batch.h"
 
+#include "HandleBody.h"
+struct InventoryBody;
+
 /**
  * @class Inventory
  * @brief Represents a list of batches that form the current stock state.
  */
-class Inventory {
+class Inventory : public Handle<InventoryBody> {
+    friend class UnitHandleBodyTests;
     friend class UnitInventoryTests; ///< Lets the unit tests inspect private state.
 private:
-    std::vector<Batch> batches;
 
 public:
-    Inventory() = default;
+    Inventory();
 
     /**
      * @brief Creates an inventory initialized with a given batch list.
@@ -43,7 +46,7 @@ public:
     /**
      * @brief Destroys the inventory.
      */
-    virtual ~Inventory() = default;
+    virtual ~Inventory();
 
     /**
      * @brief Adds a batch to the inventory.
@@ -86,6 +89,7 @@ public:
      * @brief Removes all batches from the inventory.
      */
     void clear();
+
 };
 
 #endif

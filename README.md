@@ -39,12 +39,12 @@ make build
 A aplicação desktop usa Qt 6 Widgets e o framework `menuops_core` permanece independente de Qt. Para compilar e iniciar o desktop:
 
 ```sh
-cmake -S . -B build-qt
-cmake --build build-qt
-./build-qt/menuops
+cmake -S . -B build
+cmake --build build
+./build/menuops
 ```
 
-No Windows, execute `build-qt/menuops.exe` (ou `build-qt/Debug/menuops.exe`, conforme o gerador). Para compilar apenas a camada de negócio sem Qt:
+No Windows, execute `build/menuops.exe` (ou `build/Debug/menuops.exe`, conforme o gerador). Para compilar apenas a camada de negócio sem Qt:
 
 ```sh
 cmake -S . -B build-core -DMENUOPS_BUILD_DESKTOP=OFF
@@ -94,7 +94,7 @@ make run_func    # compila e executa os testes funcionais (test/func)
 make run_db      # executa o teste de integração do SQLite com CTest
 make build_o     # gera os objetos bin/*.o
 make build_a     # gera a biblioteca estática bin/app.a
-make build_dll   # gera LN, DA e GUI (.dll ou .so) e o executável em build-qt/
+make build_dll   # gera LN, DA e GUI (.dll ou .so) e o executável em build/
 make clean       # remove os binários de bin/
 ```
 
@@ -106,14 +106,23 @@ Para gerar o HTML localmente, rode `make docs` com o Doxygen 1.18 e o Graphviz n
 
 ## Histórico de lançamentos
 
+- **0.4.0 — Sprint 7**
+
+  - Implementação da interface gráfica em Qt.
+  - Persistência de insumos, fornecedores, recebimentos e lotes em SQLite, incluindo o preço unitário dos itens.
+  - Geração de bibliotecas dinâmicas para as camadas de apresentação (GUI), negócio (LN) e dados (DA).
+  - Adoção da `BurgerFactory` para a criação de objetos do domínio.
+  - Atualização do CI para compilar o aplicativo Qt, executar o teste de integração com SQLite e gerar a documentação Doxygen nos MRs para `main`.
+
 - **0.3.0 — Sprint 6**
+
   - Separação das interfaces.
   - Criação dos testes unitários.
 
 - **0.2.0 — Sprint 4**
+
   - Documentação do código no padrão Doxygen.
   - Adição de novo cenário de teste.
-
 * **0.1.0 — Sprint 3**
   * Implementação da estrutura inicial do sistema.
   * Implementação das classes concretas.

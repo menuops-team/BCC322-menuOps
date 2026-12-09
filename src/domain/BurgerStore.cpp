@@ -9,6 +9,7 @@
 #include "Supplier.h"
 #include "Shipment.h"
 #include <utility>
+#include "bodies/BurgerStoreBody.h"
 using namespace std;
 
 namespace{
@@ -48,173 +49,96 @@ T* searchObject(const vector<T*>& container, int id) {
 
 }
 
-BurgerStore::BurgerStore() = default;
+BurgerStore::BurgerStore() {}
 
-BurgerStore::~BurgerStore() {
-    vector<Resource*>::iterator resourceIt;
-    for (resourceIt = resourceList.begin(); resourceIt != resourceList.end(); ++resourceIt) {
-        delete *resourceIt;
-    }
+BurgerStore::~BurgerStore() = default;
 
-    vector<Supplier*>::iterator supplierIt;
-    for (supplierIt = supplierList.begin(); supplierIt != supplierList.end(); ++supplierIt) {
-        delete *supplierIt;
-    }
-
-    vector<Shipment*>::iterator shipmentIt;
-    for (shipmentIt = shipmentList.begin(); shipmentIt != shipmentList.end(); ++shipmentIt) {
-        delete *shipmentIt;
-    }
-}
-
-BurgerStore::BurgerStore(const BurgerStore& other) : generalInventory(other.generalInventory), shelfLifeTable(other.shelfLifeTable) {
-
-    try {
-        vector<Resource*>::const_iterator resourceIt;
-        for (resourceIt = other.resourceList.begin();
-             resourceIt != other.resourceList.end(); ++resourceIt) {
-            resourceList.push_back(BurgerFactory::copyResource(**resourceIt));
-        }
-
-        vector<Supplier*>::const_iterator supplierIt;
-        for (supplierIt = other.supplierList.begin();
-             supplierIt != other.supplierList.end(); ++supplierIt) {
-            supplierList.push_back(BurgerFactory::copySupplier(**supplierIt));
-        }
-
-        vector<Shipment*>::const_iterator shipmentIt;
-        for (shipmentIt = other.shipmentList.begin();
-             shipmentIt != other.shipmentList.end(); ++shipmentIt) {
-            shipmentList.push_back(BurgerFactory::copyShipment(**shipmentIt));
-        }
-    }
-    catch (...) {
-        vector<Resource*>::iterator resourceIt;
-        for (resourceIt = resourceList.begin(); resourceIt != resourceList.end(); ++resourceIt) {
-            delete *resourceIt;
-        }
-
-        vector<Supplier*>::iterator supplierIt;
-        for (supplierIt = supplierList.begin(); supplierIt != supplierList.end(); ++supplierIt) {
-            delete *supplierIt;
-        }
-
-        vector<Shipment*>::iterator shipmentIt;
-        for (shipmentIt = shipmentList.begin(); shipmentIt != shipmentList.end(); ++shipmentIt) {
-            delete *shipmentIt;
-        }
-
-        throw;
-    }
+BurgerStore::BurgerStore(const BurgerStore& other) : BurgerStore() {
+    pImpl_->generalInventory = other.pImpl_->generalInventory;
+    pImpl_->shelfLifeTable = other.pImpl_->shelfLifeTable;
+    for (const Resource* r : other.pImpl_->resourceList)
+        pImpl_->resourceList.push_back(BurgerFactory::copyResource(*r));
+    for (const Supplier* s : other.pImpl_->supplierList)
+        pImpl_->supplierList.push_back(BurgerFactory::copySupplier(*s));
+    for (const Shipment* s : other.pImpl_->shipmentList)
+        pImpl_->shipmentList.push_back(BurgerFactory::copyShipment(*s));
 }
 
 BurgerStore& BurgerStore::operator=(const BurgerStore& other) {
     if (this != &other) {
-        BurgerStore temp(other);
-        *this = move(temp);
+        BurgerStore copy(other);
+        std::swap(pImpl_, copy.pImpl_);
     }
-
     return *this;
 }
 
-BurgerStore::BurgerStore(BurgerStore&& other)
-    : resourceList(move(other.resourceList)),
-      supplierList(move(other.supplierList)),
-      shipmentList(move(other.shipmentList)),
-      generalInventory(move(other.generalInventory)),
-      shelfLifeTable(move(other.shelfLifeTable)) {
-
-    other.resourceList.clear();
-    other.supplierList.clear();
-    other.shipmentList.clear();
+// Mover troca os corpos; a origem continua valida e vazia.
+BurgerStore::BurgerStore(BurgerStore&& other) : BurgerStore() {
+    std::swap(pImpl_, other.pImpl_);
 }
 
 BurgerStore& BurgerStore::operator=(BurgerStore&& other) {
     if (this != &other) {
-        vector<Resource*>::iterator resourceIt;
-        for (resourceIt = resourceList.begin(); resourceIt != resourceList.end(); ++resourceIt) {
-            delete *resourceIt;
-        }
-
-        vector<Supplier*>::iterator supplierIt;
-        for (supplierIt = supplierList.begin(); supplierIt != supplierList.end(); ++supplierIt) {
-            delete *supplierIt;
-        }
-
-        vector<Shipment*>::iterator shipmentIt;
-        for (shipmentIt = shipmentList.begin(); shipmentIt != shipmentList.end(); ++shipmentIt) {
-            delete *shipmentIt;
-        }
-
-        resourceList = move(other.resourceList);
-        supplierList = move(other.supplierList);
-        shipmentList = move(other.shipmentList);
-
-        generalInventory = move(other.generalInventory);
-        shelfLifeTable = move(other.shelfLifeTable);
-
-        other.resourceList.clear();
-        other.supplierList.clear();
-        other.shipmentList.clear();
+        BurgerStore moved(static_cast<BurgerStore&&>(other));
+        std::swap(pImpl_, moved.pImpl_);
     }
-
     return *this;
 }
 
 //add 
 
 void BurgerStore::addResource(Resource* resource) {
-    addObject(resourceList, resource);
+    addObject(pImpl_->resourceList, resource);
 }
 
 void BurgerStore::addSupplier(Supplier* supplier) {
-    addObject(supplierList, supplier);
+    addObject(pImpl_->supplierList, supplier);
 }
 
 void BurgerStore::addShipment(Shipment* shipment) {
-    addObject(shipmentList, shipment);
+    addObject(pImpl_->shipmentList, shipment);
 }
 
 
 //Search id
 Resource* BurgerStore::searchResource(int id) const {
-    return searchObject(resourceList, id);
+    return searchObject(pImpl_->resourceList, id);
 }
 
 Supplier* BurgerStore::searchSupplier(int id) const {
-    return searchObject(supplierList, id);
+    return searchObject(pImpl_->supplierList, id);
 }
 
 Shipment* BurgerStore::searchShipment(int id) const {
-    return searchObject(shipmentList, id);
+    return searchObject(pImpl_->shipmentList, id);
 }
 
 
 //Getters
 const vector<Resource*>& BurgerStore::getResources() const {
-    return resourceList;
+    return pImpl_->resourceList;
 }
 
 const vector<Supplier*>& BurgerStore::getSuppliers() const {
-    return supplierList;
+    return pImpl_->supplierList;
 }
 
 const vector<Shipment*>& BurgerStore::getShipments() const {
-    return shipmentList;
+    return pImpl_->shipmentList;
 }
 
 Inventory& BurgerStore::getInventory() {
-    return generalInventory;
+    return pImpl_->generalInventory;
 }
 
 const Inventory& BurgerStore::getInventory() const {
-    return generalInventory;
+    return pImpl_->generalInventory;
 }
 
 ShelfLifeTable& BurgerStore::getShelfLifeTable() {
-    return shelfLifeTable;
+    return pImpl_->shelfLifeTable;
 }
 
 const ShelfLifeTable& BurgerStore::getShelfLifeTable() const {
-    return shelfLifeTable;
+    return pImpl_->shelfLifeTable;
 }

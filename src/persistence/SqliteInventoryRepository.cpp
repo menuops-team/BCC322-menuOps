@@ -9,6 +9,7 @@
 #include "BurgerFactory.h"
 #include "Shipment.h"
 #include "SqliteSchema.h"
+#include "bodies/SqliteInventoryRepositoryBody.h"
 
 namespace {
 
@@ -194,14 +195,12 @@ bool shipmentHasBatches(sqlite3* database, int shipmentId) {
 
 } // namespace
 
-void SqliteInventoryRepository::CloseDatabase::operator()(sqlite3* connection) const noexcept {
-    sqlite3_close(connection);
-}
+SqliteInventoryRepository::~SqliteInventoryRepository() = default;
 
 SqliteInventoryRepository::SqliteInventoryRepository(const std::string& databasePath) {
     sqlite3* connection = nullptr;
     const int result = sqlite3_open(databasePath.c_str(), &connection);
-    database_.reset(connection);
+    pImpl_->database_.reset(connection);
     checkResult(connection, result);
     checkResult(connection, sqlite3_busy_timeout(connection, 5000));
     execute(connection, "PRAGMA foreign_keys = ON");
@@ -209,16 +208,16 @@ SqliteInventoryRepository::SqliteInventoryRepository(const std::string& database
 }
 
 int SqliteInventoryRepository::insertResource(const std::string& name) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const auto statement = prepare(database, "INSERT INTO resources(name) VALUES (?) RETURNING id");
     bindText(database, statement.get(), 1, name);
     return insertAndGetId(database, statement.get(), "Resource already exists.");
 }
 
 std::optional<ResourceView> SqliteInventoryRepository::findResource(int resourceId) const {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const auto statement = prepare(database, "SELECT id, name FROM resources WHERE id = ?");
     checkResult(database, sqlite3_bind_int(statement.get(), 1, resourceId));
     const int result = sqlite3_step(statement.get());
@@ -230,8 +229,8 @@ std::optional<ResourceView> SqliteInventoryRepository::findResource(int resource
 }
 
 std::vector<ResourceView> SqliteInventoryRepository::getResources() const {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const auto statement = prepare(database, "SELECT id, name FROM resources ORDER BY id");
     std::vector<ResourceView> resources;
 
@@ -245,8 +244,8 @@ std::vector<ResourceView> SqliteInventoryRepository::getResources() const {
 }
 
 bool SqliteInventoryRepository::setShelfLife(int resourceId, int days) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const auto statement = prepare(database,
         "UPDATE resources SET shelf_life_days = ? WHERE id = ? RETURNING id");
     checkResult(database, sqlite3_bind_int(statement.get(), 1, days));
@@ -255,8 +254,8 @@ bool SqliteInventoryRepository::setShelfLife(int resourceId, int days) {
 }
 
 std::optional<int> SqliteInventoryRepository::findShelfLife(int resourceId) const {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const auto statement = prepare(database, "SELECT shelf_life_days FROM resources WHERE id = ?");
     checkResult(database, sqlite3_bind_int(statement.get(), 1, resourceId));
     const int result = sqlite3_step(statement.get());
@@ -272,8 +271,8 @@ std::optional<int> SqliteInventoryRepository::findShelfLife(int resourceId) cons
 
 int SqliteInventoryRepository::insertSupplier(const std::string& name, const std::string& cnpj,
     const std::string& contact, const std::string& deliveryTerms) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const auto statement = prepare(database,
         "INSERT INTO suppliers(name, cnpj, contact, delivery_terms) VALUES (?, ?, ?, ?) RETURNING id");
     bindText(database, statement.get(), 1, name);
@@ -284,8 +283,8 @@ int SqliteInventoryRepository::insertSupplier(const std::string& name, const std
 }
 
 std::optional<SupplierView> SqliteInventoryRepository::findSupplier(int supplierId) const {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const auto statement = prepare(database,
         "SELECT id, name, cnpj, contact, delivery_terms, active FROM suppliers WHERE id = ?");
     checkResult(database, sqlite3_bind_int(statement.get(), 1, supplierId));
@@ -298,8 +297,8 @@ std::optional<SupplierView> SqliteInventoryRepository::findSupplier(int supplier
 }
 
 std::vector<SupplierView> SqliteInventoryRepository::getSuppliers() const {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const auto statement = prepare(database,
         "SELECT id, name, cnpj, contact, delivery_terms, active FROM suppliers ORDER BY id");
     std::vector<SupplierView> suppliers;
@@ -314,8 +313,8 @@ std::vector<SupplierView> SqliteInventoryRepository::getSuppliers() const {
 }
 
 int SqliteInventoryRepository::insertShipment(const Shipment& shipment) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     WriteTransaction transaction(database);
 
     const auto statement = prepare(database,
@@ -341,8 +340,8 @@ int SqliteInventoryRepository::insertShipment(const Shipment& shipment) {
 }
 
 std::unique_ptr<Shipment> SqliteInventoryRepository::findShipment(int shipmentId) const {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const std::string sql = std::string(shipmentRows) + "WHERE s.id = ? ORDER BY i.resource_id";
     const auto statement = prepare(database, sql.c_str());
     checkResult(database, sqlite3_bind_int(statement.get(), 1, shipmentId));
@@ -363,16 +362,16 @@ std::unique_ptr<Shipment> SqliteInventoryRepository::findShipment(int shipmentId
 }
 
 std::vector<ShipmentView> SqliteInventoryRepository::getShipments() const {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const std::string sql = std::string(shipmentRows) + "ORDER BY s.id, i.resource_id";
     const auto statement = prepare(database, sql.c_str());
     return readShipments(database, statement.get());
 }
 
 bool SqliteInventoryRepository::saveShipmentAcceptance(int shipmentId) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const auto statement = prepare(database, R"sql(
         UPDATE shipments SET accepted = 1
         WHERE id = ? AND accepted = 0
@@ -384,8 +383,8 @@ bool SqliteInventoryRepository::saveShipmentAcceptance(int shipmentId) {
 }
 
 bool SqliteInventoryRepository::hasBatchesForShipment(int shipmentId) const {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return shipmentHasBatches(database_.get(), shipmentId);
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    return shipmentHasBatches(pImpl_->database_.get(), shipmentId);
 }
 
 std::vector<int> SqliteInventoryRepository::insertBatchesForShipment(
@@ -393,8 +392,8 @@ std::vector<int> SqliteInventoryRepository::insertBatchesForShipment(
 ) {
     if (batches.empty()) return {};
 
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     WriteTransaction transaction(database);
     if (shipmentHasBatches(database, shipmentId)) return {};
 
@@ -437,8 +436,8 @@ std::vector<int> SqliteInventoryRepository::insertBatchesForShipment(
 }
 
 std::vector<Batch> SqliteInventoryRepository::getBatches() const {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     const auto statement = prepare(database, R"sql(
         SELECT id, resource_id, shipment_id, quantity, purchase_price, expiration_date, status
         FROM batches ORDER BY id
@@ -461,8 +460,8 @@ std::vector<Batch> SqliteInventoryRepository::getBatches() const {
 void SqliteInventoryRepository::saveBatchStatuses(const std::vector<Batch>& batches) {
     if (batches.empty()) return;
 
-    const std::lock_guard<std::mutex> lock(mutex_);
-    sqlite3* database = database_.get();
+    const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
+    sqlite3* database = pImpl_->database_.get();
     WriteTransaction transaction(database);
     const auto update = prepare(database, "UPDATE batches SET status = ? WHERE id = ? RETURNING id");
 

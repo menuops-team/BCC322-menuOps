@@ -20,6 +20,16 @@
 #include "ShelfLifeTable.h"
 #include "Shipment.h"
 #include "Supplier.h"
+#include "bodies/DateBody.h"
+#include "bodies/BatchBody.h"
+#include "bodies/ResourceBody.h"
+#include "bodies/SupplierBody.h"
+#include "bodies/ShipmentBody.h"
+#include "bodies/ShelfLifeTableBody.h"
+#include "bodies/InventoryBody.h"
+#include "bodies/BurgerStoreBody.h"
+#include "bodies/ResourceBatchServiceBody.h"
+
 
 using namespace std;
 
@@ -156,10 +166,10 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_constructor() {
     BurgerStore burger;
     ResourceBatchService service(burger);
 
-    assert(&service.burgerStore == &burger);
+    assert(service.pImpl_->burgerStore == &burger);
 
     // Estado inicial
-    assert(service.nextBatchId == 1);
+    assert(service.pImpl_->nextBatchId == 1);
 
     // O construtor nao cria nenhuma entidade
     assert(burger.getResources().empty());
@@ -404,12 +414,12 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
 
     // Shipment aceito: abre um lote por recurso
     int shipmentId = addAcceptedShipment(fx, supplierId, resourceId, receipt, 5.0);
-    int before = fx.service.nextBatchId;
+    int before = fx.service.pImpl_->nextBatchId;
     vector<int> ids = fx.service.openBatches(shipmentId);
 
     assert(ids.size() == 1);
     assert(ids[0] == before);
-    assert(fx.service.nextBatchId == before + 1);
+    assert(fx.service.pImpl_->nextBatchId == before + 1);
     assert(inventorySize(fx) == 1);
 
     vector<Batch> batches = fx.service.getPriorityBatches();
@@ -424,7 +434,7 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
 
     // Um shipment so pode ser aberto uma vez
     assert(fx.service.openBatches(shipmentId).empty());
-    assert(fx.service.nextBatchId == before + 1);
+    assert(fx.service.pImpl_->nextBatchId == before + 1);
     assert(inventorySize(fx) == 1);
 
     // Shipment com dois recursos: dois lotes com ids unicos
@@ -436,24 +446,24 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
     assert(fx.service.acceptShipment(twoId,
         exactMeasures(fx.burger.searchShipment(twoId))));
 
-    before = fx.service.nextBatchId;
+    before = fx.service.pImpl_->nextBatchId;
     vector<int> twoIds = fx.service.openBatches(twoId);
     assert(twoIds.size() == 2);
     assert(twoIds[0] == before);
     assert(twoIds[1] == before + 1);
-    assert(fx.service.nextBatchId == before + 2);
+    assert(fx.service.pImpl_->nextBatchId == before + 2);
     assert(inventorySize(fx) == 3);
     assert(fx.service.getPriorityBatches().size() == 3);
 
     // Shipment inexistente: nada e aberto
-    before = fx.service.nextBatchId;
+    before = fx.service.pImpl_->nextBatchId;
     assert(fx.service.openBatches(shipmentId + 1000).empty());
-    assert(fx.service.nextBatchId == before);
+    assert(fx.service.pImpl_->nextBatchId == before);
 
     // Shipment nao aceito: lanca e nao altera o estado
     int pendingId = fx.service.createShipment(supplierId, receipt);
     assert(throwsRuntimeError([&] { fx.service.openBatches(pendingId); }));
-    assert(fx.service.nextBatchId == before);
+    assert(fx.service.pImpl_->nextBatchId == before);
     assert(inventorySize(fx) == 3);
 
     // Tudo ou nada: um item sem vida util impede a abertura de todos
@@ -466,7 +476,7 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
         exactMeasures(fx.burger.searchShipment(mixedId))));
 
     assert(fx.service.openBatches(mixedId).empty());
-    assert(fx.service.nextBatchId == before);
+    assert(fx.service.pImpl_->nextBatchId == before);
     assert(inventorySize(fx) == 3);
 }
 
@@ -512,9 +522,9 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_reevaluateBatchSta
     Fixture fx;
 
     // Sem lotes: nao lanca e nao altera o estado
-    int before = fx.service.nextBatchId;
+    int before = fx.service.pImpl_->nextBatchId;
     fx.service.reevaluateBatchStatus(makeDate(26, 11, 2026));
-    assert(fx.service.nextBatchId == before);
+    assert(fx.service.pImpl_->nextBatchId == before);
     assert(inventorySize(fx) == 0);
 
     int supplierId = addSupplier(fx);
@@ -560,7 +570,7 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_reevaluateBatchSta
 
     // Reavaliar nao altera quantidade nem ids
     assert(fx.burger.getInventory().getBatches().at(0).getQuantity() == 5.0);
-    assert(fx.service.nextBatchId == before + 1);
+    assert(fx.service.pImpl_->nextBatchId == before + 1);
 }
 
 void run_unit_test_ResourceBatchService() {

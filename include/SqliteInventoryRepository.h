@@ -2,15 +2,18 @@
 #define SQLITE_INVENTORY_REPOSITORY_H
 
 #include <memory>
-#include <mutex>
 
 #include "IInventoryRepository.h"
 
-struct sqlite3;
+#include "HandleBody.h"
+struct SqliteInventoryRepositoryBody;
 
-class SqliteInventoryRepository final : public IInventoryRepository {
+class SqliteInventoryRepository final : public IInventoryRepository, public Handle<SqliteInventoryRepositoryBody> {
 public:
     explicit SqliteInventoryRepository(const std::string& databasePath);
+    SqliteInventoryRepository(const SqliteInventoryRepository&) = delete;
+    SqliteInventoryRepository& operator=(const SqliteInventoryRepository&) = delete;
+    ~SqliteInventoryRepository() override;
 
     int insertResource(const std::string& name) override;
     std::optional<ResourceView> findResource(int resourceId) const override;
@@ -33,13 +36,6 @@ public:
     std::vector<Batch> getBatches() const override;
     void saveBatchStatuses(const std::vector<Batch>& batches) override;
 
-private:
-    struct CloseDatabase {
-        void operator()(sqlite3* connection) const noexcept;
-    };
-
-    std::unique_ptr<sqlite3, CloseDatabase> database_;
-    mutable std::mutex mutex_;
 };
 
 #endif

@@ -15,21 +15,19 @@ class Resource;
 class Supplier;
 class Shipment;
 
+#include "HandleBody.h"
+struct BurgerStoreBody;
+
 /**
  * @class BurgerStore
  * @brief Domain root that owns the collections and inventory state of the application.
  */
 
-class BurgerStore {
+class BurgerStore : public Handle<BurgerStoreBody> {
 
     friend class UnitBurgerStoreTests;
     
-    std::vector<Resource*> resourceList;
-    std::vector<Supplier*> supplierList;
-    std::vector<Shipment*> shipmentList;
 
-    Inventory generalInventory;
-    ShelfLifeTable shelfLifeTable;
 
 public:
     /**
@@ -151,6 +149,7 @@ public:
      * @return Read-only reference to the shelf-life table.
      */
     const ShelfLifeTable& getShelfLifeTable() const;
+
 };
 
 #endif

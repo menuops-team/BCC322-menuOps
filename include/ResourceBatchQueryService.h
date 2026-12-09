@@ -7,7 +7,10 @@ class BurgerStore;
 class IInventoryRepository;
 
 /** Implements read queries over the configured application data sources. */
-class ResourceBatchQueryService final : public IResourceBatchQueries {
+#include "HandleBody.h"
+struct ResourceBatchQueryServiceBody;
+
+class ResourceBatchQueryService final : public IResourceBatchQueries, public Handle<ResourceBatchQueryServiceBody> {
 public:
     explicit ResourceBatchQueryService(const BurgerStore& store);
     ResourceBatchQueryService(const BurgerStore& store, const IInventoryRepository& repository);
@@ -18,9 +21,10 @@ public:
     std::vector<BatchView> getBatches() const override;
     std::vector<BatchView> getPriorityBatches() const override;
 
-private:
-    const BurgerStore& store_;
-    const IInventoryRepository* inventoryRepository_ = nullptr;
+    ResourceBatchQueryService(const ResourceBatchQueryService&) = delete;
+    ResourceBatchQueryService& operator=(const ResourceBatchQueryService&) = delete;
+    ~ResourceBatchQueryService() override;
+
 };
 
 #endif

@@ -11,13 +11,24 @@
 
 #include "Resource.h"
 #include "BurgerFactory.h"
+#include "bodies/DateBody.h"
+#include "bodies/BatchBody.h"
+#include "bodies/ResourceBody.h"
+#include "bodies/CopyOnWrite.h"
+#include "bodies/SupplierBody.h"
+#include "bodies/ShipmentBody.h"
+#include "bodies/ShelfLifeTableBody.h"
+#include "bodies/InventoryBody.h"
+#include "bodies/BurgerStoreBody.h"
+#include "bodies/ResourceBatchServiceBody.h"
+
 
 using namespace std;
 
 void UnitResourceTests::unit_Resource_constructor() {
     const Resource resource = BurgerFactory::createResourceValue(1, "Blend");
-    assert(resource.id == 1);
-    assert(resource.name == "Blend");
+    assert(resource.pImpl_->id == 1);
+    assert(resource.pImpl_->name == "Blend");
 
     // invalid id
     bool thrown = false;
@@ -57,15 +68,17 @@ void UnitResourceTests::unit_Resource_constructor() {
 void UnitResourceTests::unit_Resource_copyConstructor() {
     const Resource original = BurgerFactory::createResourceValue(2, "Pao");
     const Resource copied = BurgerFactory::copyResourceValue(original);
-    assert(copied.id == 2);
-    assert(copied.name == "Pao");
+    assert(copied.pImpl_->id == 2);
+    assert(copied.pImpl_->name == "Pao");
 
     // the copy is independent from the original
     Resource modified = BurgerFactory::copyResourceValue(original);
-    modified.id = 3;
-    modified.name = "Tomate";
-    assert(original.id == 2);
-    assert(original.name == "Pao");
+    makeUnique(modified.pImpl_);
+    modified.pImpl_->id = 3;
+    makeUnique(modified.pImpl_);
+    modified.pImpl_->name = "Tomate";
+    assert(original.pImpl_->id == 2);
+    assert(original.pImpl_->name == "Pao");
 }
 
 void UnitResourceTests::unit_Resource_operatorAssignment() {
@@ -74,14 +87,14 @@ void UnitResourceTests::unit_Resource_operatorAssignment() {
 
     Resource& result = (assigned = source);
     assert(&result == &assigned);
-    assert(assigned.id == 2);
-    assert(assigned.name == "Pao");
+    assert(assigned.pImpl_->id == 2);
+    assert(assigned.pImpl_->name == "Pao");
 
     // self-assignment keeps the content
     Resource& self = assigned;
     assigned = self;
-    assert(assigned.id == 2);
-    assert(assigned.name == "Pao");
+    assert(assigned.pImpl_->id == 2);
+    assert(assigned.pImpl_->name == "Pao");
 }
 
 void UnitResourceTests::unit_Resource_destructor() {
@@ -96,13 +109,15 @@ void UnitResourceTests::unit_Resource_destructor() {
 
 void UnitResourceTests::unit_Resource_getId() {
     Resource resource = BurgerFactory::createResourceValue(1, "Blend");
-    resource.id = 7;
+    makeUnique(resource.pImpl_);
+    resource.pImpl_->id = 7;
     assert(resource.getId() == 7);
 }
 
 void UnitResourceTests::unit_Resource_getName() {
     Resource resource = BurgerFactory::createResourceValue(1, "Blend");
-    resource.name = "Queijo";
+    makeUnique(resource.pImpl_);
+    resource.pImpl_->name = "Queijo";
     assert(resource.getName() == "Queijo");
 }
 
@@ -110,7 +125,7 @@ void UnitResourceTests::unit_Resource_setId() {
     Resource resource = BurgerFactory::createResourceValue(1, "Blend");
 
     resource.setId(25);
-    assert(resource.id == 25);
+    assert(resource.pImpl_->id == 25);
 
     // invalid ids throw and keep the previous value
     bool thrown = false;
@@ -120,7 +135,7 @@ void UnitResourceTests::unit_Resource_setId() {
         thrown = true;
     }
     assert(thrown);
-    assert(resource.id == 25);
+    assert(resource.pImpl_->id == 25);
 
     thrown = false;
     try {
@@ -129,18 +144,18 @@ void UnitResourceTests::unit_Resource_setId() {
         thrown = true;
     }
     assert(thrown);
-    assert(resource.id == 25);
+    assert(resource.pImpl_->id == 25);
 }
 
 void UnitResourceTests::unit_Resource_setName() {
     Resource resource = BurgerFactory::createResourceValue(1, "Blend");
 
     resource.setName("Tomate");
-    assert(resource.name == "Tomate");
+    assert(resource.pImpl_->name == "Tomate");
 
     // names with inner spaces are accepted
     resource.setName("Queijo Prato");
-    assert(resource.name == "Queijo Prato");
+    assert(resource.pImpl_->name == "Queijo Prato");
 
     // empty or whitespace-only names throw and keep the previous value
     bool thrown = false;
@@ -150,7 +165,7 @@ void UnitResourceTests::unit_Resource_setName() {
         thrown = true;
     }
     assert(thrown);
-    assert(resource.name == "Queijo Prato");
+    assert(resource.pImpl_->name == "Queijo Prato");
 
     thrown = false;
     try {
@@ -159,7 +174,7 @@ void UnitResourceTests::unit_Resource_setName() {
         thrown = true;
     }
     assert(thrown);
-    assert(resource.name == "Queijo Prato");
+    assert(resource.pImpl_->name == "Queijo Prato");
 }
 
 void run_unit_test_Resource() {

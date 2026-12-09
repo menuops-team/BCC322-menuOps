@@ -6,17 +6,18 @@
 #ifndef DATE_H
 #define DATE_H
 
+#include "HandleBody.h"
+struct DateBody;
+
 /**
  * @class Date
  * @brief Represents a civil date and provides comparison and validation operations.
  */
-class Date {
+class Date : public Handle<DateBody> {
+    friend class UnitHandleBodyTests;
     friend class UnitDateTests;
 
 private:
-    int day;
-    int month;
-    int year;
 
 public:
     Date() = delete;
@@ -45,7 +46,7 @@ public:
     /**
      * @brief Destroys the date object.
      */
-    virtual ~Date() = default;
+    virtual ~Date();
 
     /**
      * @brief Returns the day component.
@@ -109,6 +110,7 @@ public:
      * @return true if this date is later than the other date.
      */
     bool operator>(const Date& other) const;
+
 };
 
 #endif

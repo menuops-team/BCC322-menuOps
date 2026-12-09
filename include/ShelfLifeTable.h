@@ -8,14 +8,16 @@
 
 #include <map>
 
+#include "HandleBody.h"
+struct ShelfLifeTableBody;
+
 /**
  * @class ShelfLifeTable
  * @brief Stores the shelf-life period associated with each resource identifier.
  */
-class ShelfLifeTable {
+class ShelfLifeTable : public Handle<ShelfLifeTableBody> {
     friend class UnitShelfLifeTableTests;
 private:
-    std::map<int, int> shelfLifeDays; ///< <resourceId, lifeDays>
 
 public:
     /**
@@ -32,7 +34,7 @@ public:
     /**
      * @brief Destroys the shelf-life table.
      */
-    virtual ~ShelfLifeTable() = default;
+    virtual ~ShelfLifeTable();
 
     /**
      * @brief Copies another shelf-life table.
@@ -73,6 +75,7 @@ public:
      * @brief Removes all resource entries from the table.
      */
     void clear();
+
 };
 
 #endif

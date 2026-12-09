@@ -18,6 +18,7 @@ struct BatchBody;
  * @brief Represents a single inventory batch associated with a resource and shipment.
  */
 class Batch : public IBatch, public Handle<BatchBody> {
+    friend class UnitHandleBodyTests;
     friend class UnitBatchTests;
 private:
 

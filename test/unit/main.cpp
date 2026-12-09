@@ -12,6 +12,7 @@
 #include "unit_ShelfLifeTable.h"
 #include "unit_Supplier.h"
 #include "unit_ResourceBatchService.h"
+#include "unit_HandleBody.h"
 
 /**
  * @brief Runs the unit test suite.
@@ -27,5 +28,6 @@ int main() {
     run_unit_test_ShelfLifeTable();
     run_unit_test_Supplier();
     run_unit_test_ResourceBatchService();
+    run_unit_test_HandleBody();
     return 0;
 }

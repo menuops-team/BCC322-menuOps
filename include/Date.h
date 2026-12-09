@@ -14,6 +14,7 @@ struct DateBody;
  * @brief Represents a civil date and provides comparison and validation operations.
  */
 class Date : public Handle<DateBody> {
+    friend class UnitHandleBodyTests;
     friend class UnitDateTests;
 
 private:

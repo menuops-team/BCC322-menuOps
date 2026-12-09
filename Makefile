@@ -1,5 +1,5 @@
 CMAKE ?= cmake
-BUILD_DIR ?= build-qt
+BUILD_DIR ?= build
 
 # Framework sources contain no Qt dependencies.
 SRC = $(wildcard src/domain/*.cpp src/application/*.cpp)

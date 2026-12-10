@@ -110,12 +110,12 @@ int addResource(Fixture& fx, const string& name) {
 /**
  * @brief Builds measured quantities matching a shipment declaration.
  * @param shipment Shipment whose declared quantities are copied.
- * @return Declared quantities in the shipment's resource order.
+ * @return Measurements paired with their resource identifiers.
  */
-vector<double> exactMeasures(const Shipment* shipment) {
-    vector<double> measured;
+vector<ShipmentMeasurement> exactMeasures(const Shipment* shipment) {
+    vector<ShipmentMeasurement> measured;
     for (const auto& entry : shipment->getResources())
-        measured.push_back(entry.second);
+        measured.push_back({entry.first, entry.second});
     return measured;
 }
 
@@ -136,7 +136,7 @@ int addAcceptedShipment(Fixture& fx, int supplierId, int resourceId,
 
     Shipment* stored = fx.burger.searchShipment(shipmentId);
     assert(stored != nullptr);
-    bool accepted = fx.service.acceptShipment(shipmentId, exactMeasures(stored));
+    bool accepted = fx.service.acceptShipment({shipmentId, exactMeasures(stored)});
     assert(accepted);
     return shipmentId;
 }
@@ -372,38 +372,53 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_acceptShipment() {
     int okId = fx.service.createShipment(draft);
     Shipment* ok = fx.burger.searchShipment(okId);
     assert(ok->isAccepted() == false);
-    assert(fx.service.acceptShipment(okId, exactMeasures(ok)) == true);
+    assert(fx.service.acceptShipment({okId, exactMeasures(ok)}) == true);
     assert(ok->isAccepted() == true);
 
     // Shipment ja aceito nao e aceito de novo
-    assert(fx.service.acceptShipment(okId, exactMeasures(ok)) == false);
+    assert(fx.service.acceptShipment({okId, exactMeasures(ok)}) == false);
 
     // Quantidade divergente: rejeita
     int badId = fx.service.createShipment(draft);
     Shipment* bad = fx.burger.searchShipment(badId);
-    assert(fx.service.acceptShipment(badId, vector<double>{4.0}) == false);
+    assert(fx.service.acceptShipment({badId, {{resourceId, 4.0}}}) == false);
     assert(bad->isAccepted() == false);
 
     // Diferenca dentro da tolerancia: aceita
     int tolId = fx.service.createShipment(draft);
     Shipment* tol = fx.burger.searchShipment(tolId);
-    assert(fx.service.acceptShipment(tolId, vector<double>{5.0 + 1e-9}) == true);
+    assert(fx.service.acceptShipment({tolId, {{resourceId, 5.0 + 1e-9}}}) == true);
     assert(tol->isAccepted() == true);
 
     // Numero de medidas diferente do declarado: rejeita
     int sizeId = fx.service.createShipment(draft);
     Shipment* sized = fx.burger.searchShipment(sizeId);
-    assert(fx.service.acceptShipment(sizeId, vector<double>{}) == false);
-    assert(fx.service.acceptShipment(sizeId, vector<double>{5.0, 1.0}) == false);
+    assert(fx.service.acceptShipment({sizeId, {}}) == false);
+    assert(fx.service.acceptShipment({sizeId, {{resourceId, 5.0}, {resourceId, 1.0}}}) == false);
     assert(sized->isAccepted() == false);
+
+    // Identificadores devem corresponder exatamente, independentemente da ordem.
+    int cheeseId = addResource(fx, "Queijo");
+    Shipment twoItems = BurgerFactory::createShipmentDraft(1, supplierId, receipt);
+    twoItems.addResource(resourceId, 5.0);
+    twoItems.addResource(cheeseId, 3.0);
+    int mappedId = fx.service.createShipment(twoItems);
+    Shipment* mapped = fx.burger.searchShipment(mappedId);
+    assert(!fx.service.acceptShipment({mappedId, {{resourceId, 5.0}, {resourceId, 5.0}}}));
+    assert(!fx.service.acceptShipment({mappedId, {{resourceId, 5.0}, {cheeseId + 1000, 3.0}}}));
+    assert(!fx.service.acceptShipment({mappedId, {{resourceId, 5.0}}}));
+    assert(!fx.service.acceptShipment({mappedId, {{resourceId, 3.0}, {cheeseId, 5.0}}}));
+    assert(!mapped->isAccepted());
+    assert(fx.service.acceptShipment({mappedId, {{cheeseId, 3.0}, {resourceId, 5.0}}}));
+    assert(mapped->isAccepted());
 
     // Shipment sem itens: rejeita
     int emptyId = fx.service.createShipment(supplierId, receipt);
-    assert(fx.service.acceptShipment(emptyId, vector<double>{}) == false);
+    assert(fx.service.acceptShipment({emptyId, {}}) == false);
     assert(fx.burger.searchShipment(emptyId)->isAccepted() == false);
 
     // Shipment inexistente: rejeita
-    assert(fx.service.acceptShipment(okId + 1000, vector<double>{5.0}) == false);
+    assert(fx.service.acceptShipment({okId + 1000, {{resourceId, 5.0}}}) == false);
 }
 
 void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
@@ -443,8 +458,8 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
     draft.addResource(resourceId, 2.0);
     draft.addResource(cheeseId, 3.0);
     int twoId = fx.service.createShipment(draft);
-    assert(fx.service.acceptShipment(twoId,
-        exactMeasures(fx.burger.searchShipment(twoId))));
+    assert(fx.service.acceptShipment({twoId,
+        exactMeasures(fx.burger.searchShipment(twoId))}));
 
     before = fx.service.pImpl_->nextBatchId;
     vector<int> twoIds = fx.service.openBatches(twoId);
@@ -472,8 +487,8 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
     mixed.addResource(resourceId, 1.0);
     mixed.addResource(lettuceId, 1.0);
     int mixedId = fx.service.createShipment(mixed);
-    assert(fx.service.acceptShipment(mixedId,
-        exactMeasures(fx.burger.searchShipment(mixedId))));
+    assert(fx.service.acceptShipment({mixedId,
+        exactMeasures(fx.burger.searchShipment(mixedId))}));
 
     assert(fx.service.openBatches(mixedId).empty());
     assert(fx.service.pImpl_->nextBatchId == before);

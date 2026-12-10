@@ -5,6 +5,7 @@
 
 #include "../include/Shipment.h"
 #include <cmath>
+#include <set>
 #include <stdexcept>
 #include "bodies/ShipmentBody.h"
 #include "bodies/CopyOnWrite.h"
@@ -101,13 +102,14 @@ bool Shipment::canBeAccepted() const {
     return !pImpl_->accepted && !pImpl_->resources.empty();
 }
 
-bool Shipment::matchesMeasuredQuantities(const vector<double>& quantities) const {
+bool Shipment::matchesMeasuredQuantities(const vector<ShipmentMeasurement>& quantities) const {
     if (pImpl_->resources.empty() || pImpl_->resources.size() != quantities.size()) return false;
-    map<int, double>::const_iterator item = pImpl_->resources.begin();
-    vector<double>::const_iterator measured = quantities.begin();
-    for (; item != pImpl_->resources.end(); ++item, ++measured) {
-        if (!std::isfinite(item->second) || !std::isfinite(*measured) ||
-            std::fabs(item->second - *measured) > 1e-6) return false;
+    std::set<int> seen;
+    for (const auto& measured : quantities) {
+        const auto item = pImpl_->resources.find(measured.resourceId);
+        if (item == pImpl_->resources.end() || !seen.insert(measured.resourceId).second ||
+            !std::isfinite(item->second) || !std::isfinite(measured.quantity) ||
+            std::fabs(item->second - measured.quantity) > 1e-6) return false;
     }
     return true;
 }

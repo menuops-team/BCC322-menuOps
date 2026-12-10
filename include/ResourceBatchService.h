@@ -111,11 +111,10 @@ public:
 
     /**
      * @brief Validates measured quantities against a shipment declaration.
-     * @param shipmentId Identifier of the shipment.
-     * @param measuredQuantities Quantities observed during receiving inspection.
+     * @param inspection Shipment identifier and measurements keyed by resource identifier.
      * @return true if all quantities match the declaration, false otherwise.
      */
-    bool acceptShipment(int shipmentId, const std::vector<double>& measuredQuantities) override;
+    bool acceptShipment(const ShipmentInspection& inspection) override;
 
 };
 

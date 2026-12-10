@@ -2,6 +2,7 @@
 #define ISHIPMENT_H
 
 #include <vector>
+#include "ShipmentInspection.h"
 
 /**
  * @file IShipment.h
@@ -25,10 +26,10 @@ public:
 
     /**
      * @brief Compares measured quantities with the shipment declaration.
-     * @param quantities Quantities measured during inspection, in declaration order.
+     * @param quantities Measurements identified by resource, in any order.
      * @return true if the measurements match; otherwise false.
      */
-    virtual bool matchesMeasuredQuantities(const std::vector<double>& quantities) const = 0;
+    virtual bool matchesMeasuredQuantities(const std::vector<ShipmentMeasurement>& quantities) const = 0;
 
     /** @brief Marks the shipment as accepted after a successful inspection. */
     virtual void accept() = 0;

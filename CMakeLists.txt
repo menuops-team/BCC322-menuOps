@@ -49,7 +49,9 @@ if(MENUOPS_BUILD_DESKTOP)
         src/presentation/qt/ReceivingPage.cpp
         src/presentation/qt/ReceivingPage.h
         src/presentation/qt/InventoryPage.cpp
-        src/presentation/qt/InventoryPage.h)
+        src/presentation/qt/InventoryPage.h
+        src/presentation/qt/ReportsPage.cpp
+        src/presentation/qt/ReportsPage.h)
     target_include_directories(GUI PUBLIC src/presentation/qt)
     set_target_properties(GUI PROPERTIES AUTOMOC ON PREFIX "")
     target_link_libraries(GUI PUBLIC LN Qt6::Widgets)

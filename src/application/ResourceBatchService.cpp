@@ -5,10 +5,7 @@
 
 #include "ResourceBatchService.h"
 #include "BurgerFactory.h"
-#include "BurgerStore.h"
 #include "IInventoryRepository.h"
-#include "Resource.h"
-#include "Supplier.h"
 #include "Shipment.h"
 #include "ShipmentDraft.h"
 
@@ -90,24 +87,6 @@ BatchStatus statusForDate(const Batch& batch, const Date& today) {
 }
 
 /**
- * @brief Calculates the next identifier after the largest identifier in a collection.
- * @tparam T Type of the pointed-to entities.
- * @param list Collection of entity pointers.
- * @return One greater than the maximum existing identifier, or 1 for an empty list.
- */
-template <typename T>
-int nextId(const std::vector<T*>& list) {
-    int maxId = 0;
-    typename std::vector<T*>::const_iterator it;
-    for (it = list.begin(); it != list.end(); ++it) {
-        if (*it != nullptr && (*it)->getId() > maxId) {
-            maxId = (*it)->getId();
-        }
-    }
-    return maxId + 1;
-}
-
-/**
  * @brief Checks whether a batch is eligible for consumption.
  * @param b Batch to inspect.
  * @return true if the batch is usable; otherwise false.
@@ -132,13 +111,7 @@ bool consumeBefore(const Batch& a, const Batch& b) {
 
 ResourceBatchService::~ResourceBatchService() {}
 
-ResourceBatchService::ResourceBatchService(BurgerStore& burger) {
-    pImpl_->burgerStore = &burger;
-    pImpl_->nextBatchId = 1;
-}
-
-ResourceBatchService::ResourceBatchService(BurgerStore& burger, IInventoryRepository& repository)
-    : ResourceBatchService(burger) {
+ResourceBatchService::ResourceBatchService(IInventoryRepository& repository) {
     pImpl_->inventoryRepository = &repository;
 }
 
@@ -148,22 +121,7 @@ int ResourceBatchService::createResource(const std::string& name) {
         throw std::runtime_error("Invalid resource data.");
     }
 
-    if (pImpl_->inventoryRepository) {
-        return pImpl_->inventoryRepository->insertResource(name);
-    }
-
-    // Rejects a duplicated name.
-    const std::vector<Resource*>& resources = pImpl_->burgerStore->getResources();
-    std::vector<Resource*>::const_iterator it;
-    for (it = resources.begin(); it != resources.end(); ++it) {
-        if ((*it)->getName() == name) {
-            throw std::runtime_error("Resource already exists.");
-        }
-    }
-
-    const int id = nextId(resources);
-    pImpl_->burgerStore->addResource(BurgerFactory::createResource(id, name));
-    return id;
+    return pImpl_->inventoryRepository->insertResource(name);
 }
 
 /** @details Rejects missing required data and duplicate CNPJs before storing the supplier. */
@@ -174,39 +132,15 @@ int ResourceBatchService::createSupplier(const std::string& name, const std::str
         throw std::runtime_error("Invalid supplier data.");
     }
 
-    if (pImpl_->inventoryRepository) {
-        return pImpl_->inventoryRepository->insertSupplier(name, cnpj, contact, deliveryTerms);
-    }
-
-    const std::vector<Supplier*>& suppliers = pImpl_->burgerStore->getSuppliers();
-    std::vector<Supplier*>::const_iterator it;
-    for (it = suppliers.begin(); it != suppliers.end(); ++it) {
-        if ((*it)->getCnpj() == cnpj) {
-            throw std::runtime_error("Supplier already exists.");
-        }
-    }
-
-    const int id = nextId(suppliers);
-    pImpl_->burgerStore->addSupplier(BurgerFactory::createSupplier(
-        id, name, cnpj, contact, deliveryTerms));
-    return id;
+    return pImpl_->inventoryRepository->insertSupplier(name, cnpj, contact, deliveryTerms);
 }
 
 void ResourceBatchService::requireActiveSupplier(int supplierId) const {
-    std::optional<bool> active;
-    if (pImpl_->inventoryRepository) {
-        const auto supplier = pImpl_->inventoryRepository->findSupplier(supplierId);
-        if (supplier) {
-            active = supplier->active;
-        }
-    } else if (const Supplier* supplier = pImpl_->burgerStore->searchSupplier(supplierId)) {
-        active = supplier->canReceiveShipments();
-    }
-
-    if (!active.has_value()) {
+    const auto supplier = pImpl_->inventoryRepository->findSupplier(supplierId);
+    if (!supplier) {
         throw std::runtime_error("Supplier not found.");
     }
-    if (!*active) {
+    if (!supplier->active) {
         throw std::runtime_error("Supplier is inactive.");
     }
 }
@@ -243,10 +177,7 @@ int ResourceBatchService::createShipment(const Shipment& shipment) {
     const std::map<int, double>& items = shipment.getResources();
     std::map<int, double>::const_iterator it;
     for (it = items.begin(); it != items.end(); ++it) {
-        const bool resourceExists = pImpl_->inventoryRepository
-            ? pImpl_->inventoryRepository->findResource(it->first).has_value()
-            : pImpl_->burgerStore->searchResource(it->first) != nullptr;
-        if (!resourceExists) {
+        if (!pImpl_->inventoryRepository->findResource(it->first)) {
             throw std::runtime_error("Resource not found.");
         }
         if (!std::isfinite(it->second) || it->second <= 0.0) {
@@ -254,35 +185,16 @@ int ResourceBatchService::createShipment(const Shipment& shipment) {
         }
     }
 
-    if (pImpl_->inventoryRepository) {
-        return pImpl_->inventoryRepository->insertShipment(shipment);
-    }
-
-    const int id = nextId(pImpl_->burgerStore->getShipments());
-    pImpl_->burgerStore->addShipment(BurgerFactory::copyShipment(id, shipment));
-    return id;
+    return pImpl_->inventoryRepository->insertShipment(shipment);
 }
 
 /** @details Acceptance occurs only when the shipment is pending and every measured quantity matches. */
 bool ResourceBatchService::acceptShipment(const ShipmentInspection& inspection) {
     const int shipmentId = inspection.shipmentId;
-    const auto saved = pImpl_->inventoryRepository ? pImpl_->inventoryRepository->findShipment(shipmentId) : nullptr;
-    Shipment* shipment = pImpl_->inventoryRepository ? saved.get() : pImpl_->burgerStore->searchShipment(shipmentId);
+    const auto shipment = pImpl_->inventoryRepository->findShipment(shipmentId);
     if (shipment == nullptr || !shipment->canBeAccepted()) return false;
     if (!shipment->matchesMeasuredQuantities(inspection.measurements)) return false;
-    shipment->accept();
-    return !pImpl_->inventoryRepository || pImpl_->inventoryRepository->saveShipmentAcceptance(shipmentId);
-}
-
-std::optional<int> ResourceBatchService::findResourceShelfLife(int resourceId) const {
-    if (pImpl_->inventoryRepository) {
-        return pImpl_->inventoryRepository->findShelfLife(resourceId);
-    }
-    const ShelfLifeTable& table = pImpl_->burgerStore->getShelfLifeTable();
-    if (!pImpl_->burgerStore->searchResource(resourceId) || !table.containsResource(resourceId)) {
-        return std::nullopt;
-    }
-    return table.getShelfLife(resourceId);
+    return pImpl_->inventoryRepository->saveShipmentAcceptance(shipmentId);
 }
 
 /**
@@ -290,40 +202,30 @@ std::optional<int> ResourceBatchService::findResourceShelfLife(int resourceId) c
  *          All items are validated before any batch is stored, so creation is all-or-nothing.
  */
 std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
-    std::vector<int> ids;
-
-    const auto saved = pImpl_->inventoryRepository ? pImpl_->inventoryRepository->findShipment(shipmentId) : nullptr;
-    const Shipment* shipment = pImpl_->inventoryRepository ? saved.get() : pImpl_->burgerStore->searchShipment(shipmentId);
-    if (shipment == nullptr) return ids;
+    const auto shipment = pImpl_->inventoryRepository->findShipment(shipmentId);
+    if (shipment == nullptr) return {};
     if (!shipment->isAccepted()) {
         throw std::runtime_error("Shipment has not been accepted.");
     }
 
-    if (pImpl_->inventoryRepository) {
-        if (pImpl_->inventoryRepository->hasBatchesForShipment(shipmentId)) return ids;
-    } else {
-        const auto& existing = pImpl_->burgerStore->getInventory().getBatches();
-        if (std::any_of(existing.begin(), existing.end(), [shipmentId](const Batch& batch) {
-                return batch.getShipmentId() == shipmentId;
-            })) return ids;
-    }
+    if (pImpl_->inventoryRepository->hasBatchesForShipment(shipmentId)) return {};
 
     const std::map<int, double>& items = shipment->getResources();
-    if (items.empty()) return ids;
+    if (items.empty()) return {};
 
     const Date receipt = shipment->getReceiptDate();
     std::vector<int> shelfLives;
     shelfLives.reserve(items.size());
     for (const auto& [resourceId, quantity] : items) {
-        const auto shelfLife = findResourceShelfLife(resourceId);
-        if (quantity <= 0.0 || !shelfLife || *shelfLife <= 0) return ids;
+        const auto shelfLife = pImpl_->inventoryRepository->findShelfLife(resourceId);
+        if (quantity <= 0.0 || !shelfLife || *shelfLife <= 0) return {};
         shelfLives.push_back(*shelfLife);
     }
 
-    // Stage the batches until every item has been validated.
+    // Stage valid batches with provisional IDs; the repository assigns the stored IDs.
     std::vector<Batch> created;
     created.reserve(items.size());
-    int batchId = pImpl_->nextBatchId;
+    int batchId = 1;
     auto shelfLife = shelfLives.cbegin();
     for (const auto& [resourceId, quantity] : items) {
         created.emplace_back(batchId++, resourceId, shipmentId, quantity,
@@ -332,58 +234,32 @@ std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
         ++shelfLife;
     }
 
-    if (pImpl_->inventoryRepository) {
-        return pImpl_->inventoryRepository->insertBatchesForShipment(shipmentId, created);
-    }
-
-    Inventory& inventory = pImpl_->burgerStore->getInventory();
-    std::vector<Batch>::const_iterator cit;
-    for (cit = created.begin(); cit != created.end(); ++cit) {
-        inventory.addBatch(*cit);
-        ids.push_back(cit->getId());
-    }
-    pImpl_->nextBatchId = batchId;
-
-    return ids;
+    return pImpl_->inventoryRepository->insertBatchesForShipment(shipmentId, created);
 }
 
 /** @details Rejects unknown resources and non-positive shelf-life periods. */
 void ResourceBatchService::setShelfLife(int resourceId, int days) {
-    if (pImpl_->inventoryRepository) {
-        if (days <= 0) {
-            throw std::runtime_error("Shelf life must be positive.");
-        }
-        if (!pImpl_->inventoryRepository->setShelfLife(resourceId, days)) {
-            throw std::runtime_error("Resource not found.");
-        }
-        return;
-    }
-    if (pImpl_->burgerStore->searchResource(resourceId) == nullptr) {
-        throw std::runtime_error("Resource not found.");
-    }
     if (days <= 0) {
         throw std::runtime_error("Shelf life must be positive.");
     }
-    pImpl_->burgerStore->getShelfLifeTable().setShelfLife(resourceId, days);
+    if (!pImpl_->inventoryRepository->setShelfLife(resourceId, days)) {
+        throw std::runtime_error("Resource not found.");
+    }
 }
 /** @details Recalculates depleted, expired, near-expiration and available batch states. */
 void ResourceBatchService::reevaluateBatchStatus(const Date& today) {
     if (!today.isValid()) return;
 
-    auto saved = pImpl_->inventoryRepository ? pImpl_->inventoryRepository->getBatches() : std::vector<Batch>{};
-    auto& batches = pImpl_->inventoryRepository ? saved : pImpl_->burgerStore->getInventory().getBatches();
+    auto batches = pImpl_->inventoryRepository->getBatches();
     for (Batch& batch : batches) {
         batch.setStatus(statusForDate(batch, today));
     }
-    if (pImpl_->inventoryRepository) {
-        pImpl_->inventoryRepository->saveBatchStatuses(batches);
-    }
+    pImpl_->inventoryRepository->saveBatchStatuses(batches);
 }
 
 /** @details Sorts usable batches by expiration date, then by identifier to break ties. */
 std::vector<Batch> ResourceBatchService::getPriorityBatches() const {
-    const auto saved = pImpl_->inventoryRepository ? pImpl_->inventoryRepository->getBatches() : std::vector<Batch>{};
-    const auto& all = pImpl_->inventoryRepository ? saved : pImpl_->burgerStore->getInventory().getBatches();
+    const auto all = pImpl_->inventoryRepository->getBatches();
 
     std::vector<Batch> result;
     std::back_insert_iterator<std::vector<Batch> > out(result);

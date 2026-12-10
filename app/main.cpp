@@ -1,4 +1,3 @@
-#include "BurgerStore.h"
 #include "ResourceBatchService.h"
 #include "ResourceBatchQueryService.h"
 #include "SqliteInventoryRepository.h"
@@ -23,9 +22,8 @@ int main(int argc, char* argv[]) {
 
         const QString databasePath = QDir(dataPath).filePath(QStringLiteral("menuops.sqlite3"));
         SqliteInventoryRepository repository(databasePath.toStdString());
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
-        ResourceBatchQueryService queries(store, repository);
+        ResourceBatchService commands(repository);
+        ResourceBatchQueryService queries(repository);
         MainWindow window(commands, queries);
         window.show();
 

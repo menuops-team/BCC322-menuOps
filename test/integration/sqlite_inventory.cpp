@@ -1,5 +1,4 @@
 #include "BurgerFactory.h"
-#include "BurgerStore.h"
 #include "ResourceBatchQueryService.h"
 #include "ResourceBatchService.h"
 #include "Shipment.h"
@@ -68,8 +67,7 @@ void testResourcePersistence(const std::string& databasePath) {
     int resourceId;
     {
         SqliteInventoryRepository resources(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, resources);
+        ResourceBatchService commands(resources);
         resourceId = commands.createResource("Blend d'Angus");
         require(!resources.findShelfLife(resourceId), "New resources should have no shelf life.");
         commands.setShelfLife(resourceId, 7);
@@ -77,9 +75,8 @@ void testResourcePersistence(const std::string& databasePath) {
     }
 
     SqliteInventoryRepository resources(databasePath);
-    BurgerStore store;
-    ResourceBatchService commands(store, resources);
-    ResourceBatchQueryService queries(store, resources);
+    ResourceBatchService commands(resources);
+    ResourceBatchQueryService queries(resources);
 
     const auto resource = resources.findResource(resourceId);
     require(resource && resource->name == "Blend d'Angus", "Resource was lost after reopening.");
@@ -125,8 +122,7 @@ void testSupplierPersistence(const std::string& databasePath) {
     int inactiveId;
     {
         SqliteInventoryRepository repository(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
+        ResourceBatchService commands(repository);
         const auto resource = repository.findResource(7);
         require(resource && resource->name == "Insumo anterior" && repository.findShelfLife(7) == 5,
                 "Opening an earlier database should preserve its resources.");
@@ -136,9 +132,8 @@ void testSupplierPersistence(const std::string& databasePath) {
     executeTestSql(databasePath, "UPDATE suppliers SET active = 0 WHERE cnpj = '02.345.678/0001-90'");
 
     SqliteInventoryRepository repository(databasePath);
-    BurgerStore store;
-    ResourceBatchService commands(store, repository);
-    ResourceBatchQueryService queries(store, repository);
+    ResourceBatchService commands(repository);
+    ResourceBatchQueryService queries(repository);
     const auto suppliers = queries.getSuppliers();
     require(suppliers.size() == 2, "Suppliers should remain listed after reopening the database.");
     const auto& supplier = suppliers.front();
@@ -173,9 +168,8 @@ void testShipmentPersistence(const std::string& databasePath) {
     int supplierId, blendId, breadId, shipmentId, emptyShipmentId;
     {
         SqliteInventoryRepository repository(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
-        ResourceBatchQueryService queries(store, repository);
+        ResourceBatchService commands(repository);
+        ResourceBatchQueryService queries(repository);
         supplierId = commands.createSupplier("Frigorífico", "03.456.789/0001-01", "", "Semanal");
         blendId = commands.createResource("Blend");
         breadId = commands.createResource("Pão");
@@ -205,9 +199,8 @@ void testShipmentPersistence(const std::string& databasePath) {
     {
         SqliteInventoryRepository repository(databasePath);
         SqliteInventoryRepository concurrentReader(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
-        ResourceBatchQueryService queries(store, repository);
+        ResourceBatchService commands(repository);
+        ResourceBatchQueryService queries(repository);
         const auto shipments = queries.getShipments();
         require(shipments.size() == 2, "The shipments were lost after reopening.");
         const auto& shipment = shipments.front();
@@ -241,9 +234,8 @@ void testShipmentPersistence(const std::string& databasePath) {
     std::vector<int> batchIds;
     {
         SqliteInventoryRepository repository(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
-        ResourceBatchQueryService queries(store, repository);
+        ResourceBatchService commands(repository);
+        ResourceBatchQueryService queries(repository);
         const auto saved = repository.findShipment(shipmentId);
         require(saved && saved->isAccepted() && saved->getResources().size() == 2,
                 "Acceptance and the items should survive another restart.");
@@ -268,9 +260,8 @@ void testShipmentPersistence(const std::string& databasePath) {
 
     {
         SqliteInventoryRepository repository(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
-        ResourceBatchQueryService queries(store, repository);
+        ResourceBatchService commands(repository);
+        ResourceBatchQueryService queries(repository);
         const auto batches = queries.getBatches();
         require(batches.size() == 2, "Both batches should survive reopening.");
         const auto& blend = batches.front();
@@ -294,9 +285,8 @@ void testShipmentPersistence(const std::string& databasePath) {
     }
 
     SqliteInventoryRepository repository(databasePath);
-    BurgerStore store;
-    ResourceBatchService commands(store, repository);
-    ResourceBatchQueryService queries(store, repository);
+    ResourceBatchService commands(repository);
+    ResourceBatchQueryService queries(repository);
     const auto batches = queries.getBatches();
     require(batches.size() == 2 && batches[0].status == BatchStatus::NEAR_EXPIRATION &&
             batches[1].status == BatchStatus::EXPIRED, "Reevaluated statuses should survive reopening.");
@@ -311,8 +301,7 @@ void testLegacyShipmentItemPrice(const std::string& databasePath) {
     int resourceId, shipmentId;
     {
         SqliteInventoryRepository repository(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
+        ResourceBatchService commands(repository);
         resourceId = commands.createResource("Blend");
         commands.setShelfLife(resourceId, 7);
         const int supplierId = commands.createSupplier("Frigorífico", "123", "", "");
@@ -324,8 +313,7 @@ void testLegacyShipmentItemPrice(const std::string& databasePath) {
     executeTestSql(databasePath, "ALTER TABLE shipment_items DROP COLUMN unit_purchase_price");
 
     SqliteInventoryRepository repository(databasePath);
-    BurgerStore store;
-    ResourceBatchService commands(store, repository);
+    ResourceBatchService commands(repository);
     const auto shipment = repository.findShipment(shipmentId);
     require(shipment && shipment->isAccepted() && shipment->getResources().at(resourceId) == 10.0 &&
             shipment->getUnitPurchasePrice(resourceId) == 0.0,

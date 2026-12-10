@@ -52,6 +52,9 @@ public:
      * @brief Tests recalculating batch statuses for a reference date.
      */
     static void unit_ResourceBatchService_reevaluateBatchStatus();
+
+    /** @brief Tests the shared in-memory repository contract and its snapshot behavior. */
+    static void unit_ResourceBatchService_inMemoryRepository();
 };
 
 /** @brief Runs every unit test of the ResourceBatchService class. */

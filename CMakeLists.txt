@@ -66,3 +66,13 @@ if(BUILD_TESTING)
     add_test(NAME sqlite_inventory COMMAND test_sqlite_inventory)
 endif()
 
+if(BUILD_TESTING AND MENUOPS_BUILD_DESKTOP)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(test_qt_gui test/qt/qt_gui_tests.cpp)
+    set_target_properties(test_qt_gui PROPERTIES AUTOMOC ON)
+    target_link_libraries(test_qt_gui PRIVATE GUI Qt6::Widgets Qt6::Test)
+    add_test(NAME qt_gui_interaction COMMAND test_qt_gui)
+    set_tests_properties(qt_gui_interaction PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+

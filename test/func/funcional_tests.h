@@ -62,4 +62,14 @@ void testA4_openBatchesOfUnacceptedShipment();
  */
 void testA8_expiredBatchNotListed();
 
+void testP7_supplierPerformanceReport();
+void testA12_supplierWithoutShipmentsInPerformanceReport();
+void testP8_rankSuppliersByPurchasedValue();
+void testA13_supplierRankingTieBreaksById();
+void testP9_compareResourcePricesBySupplier();
+void testA14_compareResourcePricesIgnoresZeroPrice();
+void testP10_findCheapestSupplierForResource();
+void testA15_findCheapestSupplierWithoutValidPrice();
+void testP11_shipmentAcceptanceRates();
+void testA16_supplierWithoutShipmentsHasZeroAcceptanceRate();
 #endif

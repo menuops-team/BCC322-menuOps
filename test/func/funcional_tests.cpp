@@ -8,6 +8,9 @@
  */
 
 #include <cassert>
+#include <algorithm>
+#include <cmath>
+#include <optional>
 #include <map>
 #include <string>
 #include <vector>
@@ -21,6 +24,9 @@
 #include "BatchStatus.h"
 #include "Date.h"
 #include "ResourceBatchService.h"
+#include "ResourceBatchQueryService.h"
+#include "ResourceBatchViews.h"
+#include "ShipmentDraft.h"
 
 using namespace std;
 
@@ -481,4 +487,181 @@ void testA8_expiredBatchNotListed() {
 
     // o lote vencido continua no inventario, marcado como EXPIRED
     assert(burger.getInventory().getBatchCount() == 2);
+}
+
+namespace {
+
+bool qnear(double a, double b) {
+    return std::fabs(a - b) < 1e-6;
+}
+
+struct QFixture {
+    BurgerStore burger;
+    ResourceBatchService service;
+    ResourceBatchQueryService queries;
+    int x, y, z, w, blend, bread;
+
+    QFixture() : burger(), service(burger), queries(burger) {
+        x = service.createSupplier(
+            "Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
+        y = service.createSupplier(
+            "Padaria Y", "11.444.777/0001-61", "contato", "CIF");
+        z = service.createSupplier(
+            "Hortifruti Z", "12.345.678/0001-95", "contato", "FOB");
+        w = service.createSupplier(
+            "Frigorifico W", "13.456.789/0001-36", "contato", "FOB");
+
+        blend = service.createResource("Blend");
+        bread = service.createResource("Pao");
+    }
+
+    void ship(int supplierId, int resourceId, double quantity, double price, bool accepted) {
+        ShipmentDraft draft(supplierId, Date(1, 6, 2026));
+        draft.resources[resourceId] = quantity;
+        draft.unitPurchasePrices[resourceId] = price;
+
+        const int shipmentId = service.createShipment(draft);
+        if (accepted) {
+            assert(service.acceptShipment(shipmentId, vector<double>{quantity}));
+        }
+    }
+};
+
+}
+void testP7_supplierPerformanceReport() {
+    QFixture f;
+    f.ship(f.x, f.blend, 20, 32.5, true);
+    f.ship(f.x, f.blend, 10, 33, true);
+    f.ship(f.y, f.bread, 50, 1.5, true);
+    auto r = f.queries.getSupplierPerformanceReport();
+    assert(r.size() == 4);
+    assert(r[0].supplierId == f.x
+            && r[0].shipmentCount == 2
+            && r[0].acceptedShipmentCount == 2
+            && qnear(r[0].receivedQuantity, 30)
+            && qnear(r[0].purchasedValue, 980)
+            && qnear(r[0].acceptanceRate, 1));
+    assert(r[1].supplierId == f.y
+            && r[1].shipmentCount == 1
+            && r[1].acceptedShipmentCount == 1
+            && qnear(r[1].receivedQuantity, 50)
+            && qnear(r[1].purchasedValue, 75));
+}
+
+void testA12_supplierWithoutShipmentsInPerformanceReport() {
+    QFixture f;
+    auto r = f.queries.getSupplierPerformanceReport();
+    auto i = find_if(r.begin(), r.end(), [&](const SupplierPerformanceView& v) {
+            return v.supplierId == f.z;
+    });
+    assert(i != r.end()
+            && i->shipmentCount == 0
+            && i->acceptedShipmentCount == 0
+            && qnear(i->receivedQuantity, 0)
+            && qnear(i->purchasedValue, 0)
+            && qnear(i->acceptanceRate, 0));
+}
+
+void testP8_rankSuppliersByPurchasedValue() {
+    QFixture f;
+    f.ship(f.x, f.blend, 20, 32.5, true);
+    f.ship(f.x, f.blend, 10, 33, true);
+    f.ship(f.y, f.bread, 50, 1.5, true);
+    auto r = f.queries.rankSuppliersByPurchasedValue();
+    assert(r.size() == 4
+            && r[0].position == 1
+            && r[0].supplierId == f.x
+            && qnear(r[0].purchasedValue, 980)
+            && qnear(r[0].share, 980.0 / 1055)
+            && r[1].position == 2
+            && r[1].supplierId == f.y
+            && qnear(r[1].purchasedValue, 75)
+            && qnear(r[1].share, 75.0 / 1055));
+}
+
+void testA13_supplierRankingTieBreaksById() {
+    QFixture f;
+    f.ship(f.y, f.bread, 10, 4, true);
+    f.ship(f.x, f.blend, 5, 8, true);
+    auto r = f.queries.rankSuppliersByPurchasedValue();
+    assert(r[0].position == 1
+            && r[0].supplierId == f.x
+            && r[1].position == 2
+            && r[1].supplierId == f.y
+            && qnear(r[0].purchasedValue, r[1].purchasedValue));
+}
+
+void testP9_compareResourcePricesBySupplier() {
+    QFixture f;
+    f.ship(f.x, f.blend, 20, 32.5, true);
+    f.ship(f.x, f.blend, 10, 33, true);
+    f.ship(f.w, f.blend, 15, 31, true);
+    auto r = f.queries.compareResourcePricesBySupplier(f.blend);
+    assert(r.size() == 2
+            && r[0].supplierId == f.w
+            && qnear(r[0].weightedAveragePrice, 31)
+            && qnear(r[0].totalQuantity, 15)
+            && r[1].supplierId == f.x
+            && qnear(r[1].weightedAveragePrice, 32 + 2.0 / 3)
+            && qnear(r[1].totalQuantity, 30));
+}
+
+void testA14_compareResourcePricesIgnoresZeroPrice() {
+    QFixture f;
+    f.ship(f.x, f.blend, 10, 32.5, true);
+    f.ship(f.w, f.blend, 100, 0, true);
+    auto r = f.queries.compareResourcePricesBySupplier(f.blend);
+    assert(r.size() == 1
+            && r[0].supplierId == f.x
+            && qnear(r[0].weightedAveragePrice, 32.5));
+}
+
+void testP10_findCheapestSupplierForResource() {
+    QFixture f;
+    f.ship(f.x, f.blend, 20, 32.5, true);
+    f.ship(f.x, f.blend, 10, 33, true);
+    f.ship(f.w, f.blend, 15, 31, true);
+    auto r = f.queries.findCheapestSupplierForResource(f.blend);
+    assert(r.has_value()
+            && r->supplierId == f.w
+            && qnear(r->weightedAveragePrice, 31));
+}
+
+void testA15_findCheapestSupplierWithoutValidPrice() {
+    QFixture f;
+    f.ship(f.x, f.blend, 20, 0, true);
+    f.ship(f.w, f.blend, 15, 31, false);
+    assert(!f.queries.findCheapestSupplierForResource(f.blend).has_value());
+}
+
+void testP11_shipmentAcceptanceRates() {
+    QFixture f;
+    f.ship(f.x, f.blend, 1, 32.5, true);
+    f.ship(f.x, f.blend, 1, 32.5, true);
+    f.ship(f.x, f.blend, 1, 32.5, true);
+    f.ship(f.x, f.blend, 1, 32.5, false);
+    f.ship(f.y, f.bread, 1, 1.5, true);
+    f.ship(f.y, f.bread, 1, 1.5, true);
+    auto r = f.queries.getShipmentAcceptanceRates();
+    assert(r.size() == 4
+            && r[0].supplierId == f.x
+            && r[0].registeredShipments == 4
+            && r[0].acceptedShipments == 3
+            && qnear(r[0].acceptanceRate, .75)
+            && r[1].supplierId == f.y
+            && r[1].registeredShipments == 2
+            && r[1].acceptedShipments == 2
+            && qnear(r[1].acceptanceRate, 1));
+}
+
+void testA16_supplierWithoutShipmentsHasZeroAcceptanceRate() {
+    QFixture f;
+    auto r = f.queries.getShipmentAcceptanceRates();
+    auto i = find_if(r.begin(), r.end(), [&](const SupplierAcceptanceRateView& v) {
+            return v.supplierId == f.z;
+    });
+    assert(i != r.end()
+            && i->registeredShipments == 0
+            && i->acceptedShipments == 0
+            && qnear(i->acceptanceRate, 0));
 }

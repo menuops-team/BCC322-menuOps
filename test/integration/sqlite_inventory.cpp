@@ -99,7 +99,7 @@ void testResourcePersistence(const std::string& databasePath) {
     ShipmentDraft draft(supplierId, Date(28, 10, 2026));
     draft.resources.emplace(resourceId, 20.0);
     const int shipmentId = commands.createShipment(draft);
-    require(commands.acceptShipment(shipmentId, {20.0}), "The shipment was not accepted.");
+    require(commands.acceptShipment({shipmentId, {{resourceId, 20.0}}}), "The shipment was not accepted.");
     require(commands.openBatches(shipmentId).size() == 1, "The persisted resource did not produce a batch.");
     const auto batches = queries.getBatches();
     require(batches.size() == 1 && batches.front().expirationDate == Date(4, 11, 2026),
@@ -219,16 +219,21 @@ void testShipmentPersistence(const std::string& databasePath) {
                 shipment.unitPurchasePrices.at(breadId) == breadPrice,
                 "Declared prices should survive reopening before acceptance.");
         require(shipments.back().id == emptyShipmentId && shipments.back().resources.empty() &&
-                !commands.acceptShipment(emptyShipmentId, {}) &&
+                !commands.acceptShipment({emptyShipmentId, {}}) &&
                 !repository.saveShipmentAcceptance(emptyShipmentId),
                 "An empty shipment should stay pending.");
-        require(!commands.acceptShipment(shipmentId, {20.0, 12.0}) &&
-                !commands.acceptShipment(shipmentId, {20.5, std::numeric_limits<double>::quiet_NaN()}),
+        require(!commands.acceptShipment({shipmentId, {{blendId, 20.0}, {breadId, 12.0}}}) &&
+                !commands.acceptShipment({shipmentId, {{blendId, 20.5}, {breadId, std::numeric_limits<double>::quiet_NaN()}}}),
                 "A mismatched measurement should leave the shipment pending.");
+
+        require(!commands.acceptShipment({shipmentId, {{blendId, 20.5}, {blendId, 20.5}}}) &&
+                !commands.acceptShipment({shipmentId, {{blendId, 20.5}, {breadId + 1000, 12.0}}}) &&
+                !commands.acceptShipment({shipmentId, {{blendId, 20.5}}}),
+                "Duplicate, unexpected, or missing resource IDs should be rejected.");
 
         const auto pending = concurrentReader.findShipment(shipmentId);
         require(pending && !pending->isAccepted(), "The shipment should still be pending.");
-        require(commands.acceptShipment(shipmentId, {20.5, 12.0}), "Acceptance did not succeed.");
+        require(commands.acceptShipment({shipmentId, {{breadId, 12.0}, {blendId, 20.5}}}), "Acceptance did not succeed.");
         require(!concurrentReader.saveShipmentAcceptance(shipmentId),
                 "A second connection should not accept the same shipment again.");
     }
@@ -242,7 +247,7 @@ void testShipmentPersistence(const std::string& databasePath) {
         const auto saved = repository.findShipment(shipmentId);
         require(saved && saved->isAccepted() && saved->getResources().size() == 2,
                 "Acceptance and the items should survive another restart.");
-        require(!commands.acceptShipment(shipmentId, {20.5, 12.0}),
+        require(!commands.acceptShipment({shipmentId, {{breadId, 12.0}, {blendId, 20.5}}}),
                 "An accepted shipment should not be accepted again.");
 
         executeTestSql(databasePath, R"sql(
@@ -314,7 +319,7 @@ void testLegacyShipmentItemPrice(const std::string& databasePath) {
         ShipmentDraft draft(supplierId, Date(28, 10, 2026));
         draft.resources.emplace(resourceId, 10.0);
         shipmentId = commands.createShipment(draft);
-        require(commands.acceptShipment(shipmentId, {10.0}), "Could not create an accepted legacy shipment.");
+        require(commands.acceptShipment({shipmentId, {{resourceId, 10.0}}}), "Could not create an accepted legacy shipment.");
     }
     executeTestSql(databasePath, "ALTER TABLE shipment_items DROP COLUMN unit_purchase_price");
 

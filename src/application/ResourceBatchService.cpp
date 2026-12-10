@@ -264,12 +264,12 @@ int ResourceBatchService::createShipment(const Shipment& shipment) {
 }
 
 /** @details Acceptance occurs only when the shipment is pending and every measured quantity matches. */
-bool ResourceBatchService::acceptShipment(int shipmentId,
-                                          const std::vector<double>& measuredQuantities) {
+bool ResourceBatchService::acceptShipment(const ShipmentInspection& inspection) {
+    const int shipmentId = inspection.shipmentId;
     const auto saved = pImpl_->inventoryRepository ? pImpl_->inventoryRepository->findShipment(shipmentId) : nullptr;
     Shipment* shipment = pImpl_->inventoryRepository ? saved.get() : pImpl_->burgerStore->searchShipment(shipmentId);
     if (shipment == nullptr || !shipment->canBeAccepted()) return false;
-    if (!shipment->matchesMeasuredQuantities(measuredQuantities)) return false;
+    if (!shipment->matchesMeasuredQuantities(inspection.measurements)) return false;
     shipment->accept();
     return !pImpl_->inventoryRepository || pImpl_->inventoryRepository->saveShipmentAcceptance(shipmentId);
 }

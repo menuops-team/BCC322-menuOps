@@ -11,6 +11,7 @@
 #include "Batch.h"
 #include "Date.h"
 #include "ShipmentDraft.h"
+#include "ShipmentInspection.h"
 
 class Shipment;
 
@@ -81,13 +82,11 @@ public:
 
     /**
      * @brief Accepts a shipment when measured quantities match its declaration.
-     * @param shipmentId Identifier of the shipment to inspect.
-     * @param measuredQuantities Quantities measured during inspection.
+     * @param inspection Shipment identifier and measurements keyed by resource identifier.
      * @return true if the shipment is accepted; false if it is missing, already accepted,
      *         empty, or the measured quantities do not match.
      */
-    virtual bool acceptShipment(int shipmentId,
-        const std::vector<double>& measuredQuantities) = 0;
+    virtual bool acceptShipment(const ShipmentInspection& inspection) = 0;
 };
 
 #endif

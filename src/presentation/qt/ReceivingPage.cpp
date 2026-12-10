@@ -3,6 +3,7 @@
 #include "IResourceBatchQueries.h"
 #include "IResourceBatchService.h"
 #include "ShipmentDraft.h"
+#include "ShipmentInspection.h"
 
 #include <QComboBox>
 #include <QDate>
@@ -230,7 +231,9 @@ void ReceivingPage::refreshInspectionItems() {
             }
             const int row = measuredItems_->rowCount();
             measuredItems_->insertRow(row);
-            measuredItems_->setItem(row, 0, new QTableWidgetItem(name));
+            auto* resourceItem = new QTableWidgetItem(name);
+            resourceItem->setData(Qt::UserRole, item.first);
+            measuredItems_->setItem(row, 0, resourceItem);
             measuredItems_->setItem(row, 1, new QTableWidgetItem(QString::number(item.second)));
             const auto unitPrice = shipment.unitPurchasePrices.find(item.first);
             const double price = unitPrice != shipment.unitPurchasePrices.end() ? unitPrice->second : 0.0;
@@ -297,14 +300,16 @@ void ReceivingPage::acceptShipment() {
                              QStringLiteral("Registre uma remessa com itens antes da conferência."));
         return;
     }
-    std::vector<double> measured;
+    const int id = inspectionSelector_->currentData().toInt();
+    ShipmentInspection inspection{id, {}};
     for (int row = 0; row < measuredItems_->rowCount(); ++row) {
         auto* value = qobject_cast<QDoubleSpinBox*>(measuredItems_->cellWidget(row, measuredQuantityColumn));
-        if (value) measured.push_back(value->value());
+        const auto* resource = measuredItems_->item(row, 0);
+        if (value && resource && resource->data(Qt::UserRole).isValid())
+            inspection.measurements.push_back({resource->data(Qt::UserRole).toInt(), value->value()});
     }
-    const int id = inspectionSelector_->currentData().toInt();
     try {
-        if (commands_.acceptShipment(id, measured)) {
+        if (commands_.acceptShipment(inspection)) {
             QMessageBox::information(this, QStringLiteral("Remessa aceita"),
                                      QStringLiteral("A remessa %1 foi aceita.").arg(id));
             refreshData();

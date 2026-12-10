@@ -50,7 +50,7 @@ struct Fixture {
         draft.unitPurchasePrices[resourceId] = price;
         int id = service.createShipment(draft);
         if (accept) {
-            bool ok = service.acceptShipment(id, vector<double>{quantity});
+            bool ok = service.acceptShipment({id, {{resourceId, quantity}}});
             assert(ok);
         }
         return id;

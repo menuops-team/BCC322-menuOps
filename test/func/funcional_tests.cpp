@@ -386,7 +386,7 @@ void testA3_shipmentWeightMismatch() {
     int shipmentId = service.createShipment(shipment);
 
     // QUANDO o estoquista conferir e a pesagem mostrar 18 kg
-    bool accepted = service.acceptShipment(shipmentId, {18.0});
+    bool accepted = service.acceptShipment({shipmentId, {{blendId, 18.0}}});
 
     // ENTAO a carga nao e aceita e nao e possivel abrir lotes dela
     assert(!accepted);
@@ -465,13 +465,13 @@ void testA8_expiredBatchNotListed() {
     blendShipment.addResource(blendId, 20.0);
     int blendShipmentId = service.createShipment(blendShipment);
 
-    service.acceptShipment(blendShipmentId, {20.0});
+    service.acceptShipment({blendShipmentId, {{blendId, 20.0}}});
 
     Shipment breadShipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(31, 10, 2026));
     breadShipment.addResource(breadId, 10.0);
     int breadShipmentId = service.createShipment(breadShipment);
 
-    service.acceptShipment(breadShipmentId, {10.0});
+    service.acceptShipment({breadShipmentId, {{breadId, 10.0}}});
 
     int batch1Id = service.openBatches(blendShipmentId)[0];
     int batch3Id = service.openBatches(breadShipmentId)[0];
@@ -522,7 +522,7 @@ struct QFixture {
 
         const int shipmentId = service.createShipment(draft);
         if (accepted) {
-            assert(service.acceptShipment(shipmentId, vector<double>{quantity}));
+            assert(service.acceptShipment({shipmentId, {{resourceId, quantity}}}));
         }
     }
 };

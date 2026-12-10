@@ -123,10 +123,10 @@ public:
 
     /**
      * @brief Compares measured quantities with the declared shipment quantities.
-     * @param quantities Measured quantities in ascending resource identifier order.
+     * @param quantities Measurements identified by resource, in any order.
      * @return true if every quantity matches within the accepted tolerance, false otherwise.
      */
-    bool matchesMeasuredQuantities(const std::vector<double>& quantities) const override;
+    bool matchesMeasuredQuantities(const std::vector<ShipmentMeasurement>& quantities) const override;
 
     /** @brief Marks this shipment as accepted after inspection. */
     void accept() override;

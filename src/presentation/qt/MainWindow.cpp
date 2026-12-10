@@ -4,6 +4,7 @@
 #include "IResourceBatchService.h"
 #include "InventoryPage.h"
 #include "ReceivingPage.h"
+#include "ReportsPage.h"
 #include "SupplierPage.h"
 
 #include <QHBoxLayout>
@@ -34,7 +35,7 @@ MainWindow::MainWindow(IResourceBatchService& commands, IResourceBatchQueries& q
     navigation_->setFixedWidth(190);
     navigation_->addItems({QStringLiteral("Visão geral"), QStringLiteral("Recursos"),
                            QStringLiteral("Estoque"), QStringLiteral("Fornecedores"),
-                           QStringLiteral("Recebimentos")});
+                           QStringLiteral("Recebimentos"), QStringLiteral("Relatórios")});
 
     addPlaceholderPage(QStringLiteral("Visão geral"),
                        QStringLiteral("Indicadores e alertas serão implementados aqui."));
@@ -45,16 +46,19 @@ MainWindow::MainWindow(IResourceBatchService& commands, IResourceBatchQueries& q
     pages_->addWidget(supplierPage);
     auto* receivingPage = new ReceivingPage(commands_, queries_, pages_);
     pages_->addWidget(receivingPage);
+    auto* reportsPage = new ReportsPage(queries_, pages_);
+    pages_->addWidget(reportsPage);
 
     layout->addWidget(navigation_);
     layout->addWidget(pages_, 1);
     setCentralWidget(central);
     connect(navigation_, &QListWidget::currentRowChanged, this,
-        [this, inventoryPage, supplierPage, receivingPage](int row) {
+        [this, inventoryPage, supplierPage, receivingPage, reportsPage](int row) {
             pages_->setCurrentIndex(row);
             if (row == 2) inventoryPage->refresh();
             else if (row == 3) supplierPage->refresh();
             else if (row == 4) receivingPage->refresh();
+            else if (row == 5) reportsPage->refresh();
         });
     navigation_->setCurrentRow(0);
 }

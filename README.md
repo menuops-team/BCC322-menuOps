@@ -100,6 +100,13 @@ make clean       # remove os binários de bin/
 
 ## Histórico de lançamentos
 
+- **0.5.0 — Sprint 8**
+
+  - Aplicação do padrão Handle/Body às classes concretas, separando a interface pública do estado interno.
+  - Uso de cópia sob escrita para preservar o estado das outras instâncias quando um objeto é alterado.
+  - Adição de testes unitários para o ciclo de vida e a cópia de objetos com Handle/Body.
+  - Padronização de `build/` para a compilação local e os artefatos do CI.
+
 - **0.4.0 — Sprint 7**
 
   - Implementação da interface gráfica em Qt.

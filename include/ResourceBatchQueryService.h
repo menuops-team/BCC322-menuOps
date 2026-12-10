@@ -20,6 +20,11 @@ public:
     std::vector<ShipmentView> getShipments() const override;
     std::vector<BatchView> getBatches() const override;
     std::vector<BatchView> getPriorityBatches() const override;
+    std::vector<SupplierPerformanceView> getSupplierPerformanceReport() const override;
+    std::vector<SupplierRankingView> rankSuppliersByPurchasedValue() const override;
+    std::vector<SupplierResourcePriceView> compareResourcePricesBySupplier(int resourceId) const override;
+    std::optional<SupplierResourcePriceView> findCheapestSupplierForResource(int resourceId) const override;
+    std::vector<SupplierAcceptanceRateView> getShipmentAcceptanceRates() const override;
 
     ResourceBatchQueryService(const ResourceBatchQueryService&) = delete;
     ResourceBatchQueryService& operator=(const ResourceBatchQueryService&) = delete;

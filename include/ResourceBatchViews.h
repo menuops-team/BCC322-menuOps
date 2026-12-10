@@ -41,4 +41,45 @@ struct BatchView {
     BatchStatus status;
 };
 
+/**
+ * Consolidated performance of one supplier (Sprint backlog: relatorio de desempenho).
+ * Purchased value and received quantity only consider ACCEPTED shipments.
+ */
+struct SupplierPerformanceView {
+    int supplierId;
+    std::string supplierName;
+    int shipmentCount;          ///< All shipments registered for the supplier.
+    int acceptedShipmentCount;  ///< Shipments accepted after inspection.
+    double receivedQuantity;    ///< Sum of declared quantities of accepted shipments.
+    double purchasedValue;      ///< Sum of quantity * unit price of accepted shipments.
+    double acceptanceRate;      ///< acceptedShipmentCount / shipmentCount (0.0 when no shipments).
+};
+
+/** Supplier position in the ranking by purchased value. */
+struct SupplierRankingView {
+    int position;               ///< 1-based position (ties receive consecutive positions).
+    int supplierId;
+    std::string supplierName;
+    double purchasedValue;      ///< Total value of accepted shipments.
+    double share;               ///< purchasedValue / total purchased value of all suppliers (0.0..1.0).
+};
+
+/** Weighted average price paid to one supplier for one resource. */
+struct SupplierResourcePriceView {
+    int supplierId;
+    std::string supplierName;
+    int resourceId;
+    double totalQuantity;       ///< Quantity bought from the supplier (accepted shipments, priced items).
+    double weightedAveragePrice;///< sum(quantity * unit price) / sum(quantity).
+};
+
+/** Shipment acceptance index of one supplier. */
+struct SupplierAcceptanceRateView {
+    int supplierId;
+    std::string supplierName;
+    int registeredShipments;
+    int acceptedShipments;
+    double acceptanceRate;      ///< acceptedShipments / registeredShipments (0.0 when none registered).
+};
+
 #endif

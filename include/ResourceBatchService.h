@@ -14,7 +14,6 @@
 #include "IResourceBatchService.h"
 #include "ShipmentDraft.h"
 
-class BurgerStore;
 class IInventoryRepository;
 class Shipment;
 
@@ -29,17 +28,14 @@ class ResourceBatchService : public IResourceBatchService, public Handle<Resourc
     friend class UnitResourceBatchServiceTests;
 private:
 
-    std::optional<int> findResourceShelfLife(int resourceId) const;
     void requireActiveSupplier(int supplierId) const;
 
 public:
     /**
-     * @brief Creates the service bound to a burger domain.
-     * @param burger Domain instance to operate on.
+     * @brief Creates the service bound to an inventory repository.
+     * @param repository Repository that must outlive the service.
      */
-    explicit ResourceBatchService(BurgerStore& burger);
-
-    ResourceBatchService(BurgerStore& burger, IInventoryRepository& repository);
+    explicit ResourceBatchService(IInventoryRepository& repository);
 
     ResourceBatchService(const ResourceBatchService&) = delete;
     ResourceBatchService& operator=(const ResourceBatchService&) = delete;

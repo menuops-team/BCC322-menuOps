@@ -16,6 +16,7 @@
 #include <vector>
 #include <stdexcept>
 #include "BurgerStore.h"
+#include "InMemoryInventoryRepository.h"
 #include "BurgerFactory.h"
 #include "Resource.h"
 #include "Supplier.h"
@@ -41,7 +42,8 @@ using namespace std;
  */
 void testP1_registerResource() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
     // DADO QUE blend e pao ja estao cadastrados
     int blendId = service.createResource("Blend");
@@ -75,7 +77,8 @@ void testP1_registerResource() {
  */
 void testP2_registerSupplier() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
     // DADO QUE Frigorifico X e Padaria Y ja estao cadastrados
     service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
@@ -111,7 +114,8 @@ void testP2_registerSupplier() {
  */
 void testP3_registerShipmentEntry() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
     // DADO QUE o Frigorifico X esta cadastrado e ha 20 kg de blend na doca
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
@@ -150,7 +154,8 @@ void testP3_registerShipmentEntry() {
  */
 void testP4_openBatches() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
     // DADO QUE existe uma carga aceita de 20 kg de blend (validade 7 dias)
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
@@ -196,7 +201,8 @@ void testP4_openBatches() {
  */
 void testP5_reevaluateBatchStatus() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
     // DADO QUE existem lote 1 (blend, 20 kg, vence 04/11), lote 2 (blend, 10 kg, vence 07/11)
     // e lote 3 (pao, 10 un, vence 01/11), todos AVAILABLE
@@ -250,7 +256,8 @@ void testP5_reevaluateBatchStatus() {
  */
 void testP6_priorityBatches() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
     // DADO QUE existem dois lotes de blend (20 kg vence 04/11, 10 kg vence 07/11)
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
@@ -303,7 +310,8 @@ void testP6_priorityBatches() {
  */
 void testA1_duplicateResource() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
     // DADO QUE blend e pao ja estao cadastrados
     int blendId = service.createResource("Blend");
@@ -339,7 +347,8 @@ void testA1_duplicateResource() {
  */
 void testA2_supplierInvalidCnpj() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
     // DADO QUE Frigorifico X e Padaria Y ja estao cadastrados
     service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
@@ -373,7 +382,8 @@ void testA2_supplierInvalidCnpj() {
  */
 void testA3_shipmentWeightMismatch() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
     // DADO QUE ha na doca uma carga de 20 kg de blend do Frigorifico X
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
@@ -414,7 +424,8 @@ void testA3_shipmentWeightMismatch() {
  */
 void testA4_openBatchesOfUnacceptedShipment() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
     // DADO QUE existe uma carga de 20 kg de blend que nao foi aceita
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
@@ -452,7 +463,8 @@ void testA4_openBatchesOfUnacceptedShipment() {
  */
 void testA8_expiredBatchNotListed() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
     // DADO QUE o inventario tem blend (vence 04/11) e pao (venceu 01/11)
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
@@ -497,11 +509,12 @@ bool qnear(double a, double b) {
 
 struct QFixture {
     BurgerStore burger;
+    InMemoryInventoryRepository repository;
     ResourceBatchService service;
     ResourceBatchQueryService queries;
     int x, y, z, w, blend, bread;
 
-    QFixture() : burger(), service(burger), queries(burger) {
+    QFixture() : burger(), repository(burger), service(repository), queries(repository) {
         x = service.createSupplier(
             "Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
         y = service.createSupplier(

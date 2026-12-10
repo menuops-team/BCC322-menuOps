@@ -1,4 +1,5 @@
 #include "BurgerStore.h"
+#include "InMemoryInventoryRepository.h"
 #include "MainWindow.h"
 #include "ResourceBatchQueryService.h"
 #include "ResourceBatchService.h"
@@ -17,8 +18,9 @@ class QtGuiInteractionTests final : public QObject {
 private slots:
     void registerResourceThroughMainWindow() {
         BurgerStore burger;
-        ResourceBatchService commands(burger);
-        ResourceBatchQueryService queries(burger);
+        InMemoryInventoryRepository repository(burger);
+        ResourceBatchService commands(repository);
+        ResourceBatchQueryService queries(repository);
         MainWindow window(commands, queries);
         window.show();
 

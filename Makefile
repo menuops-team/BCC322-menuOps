@@ -2,7 +2,7 @@ CMAKE ?= cmake
 BUILD_DIR ?= build
 
 # Framework sources contain no Qt dependencies.
-SRC = $(wildcard src/domain/*.cpp src/application/*.cpp)
+SRC = $(wildcard src/domain/*.cpp src/application/*.cpp) src/persistence/InMemoryInventoryRepository.cpp
 TEST_SRC = $(SRC)
 
 UNIT_SRC = $(wildcard test/unit/*.cpp)

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "BurgerStore.h"
+#include "InMemoryInventoryRepository.h"
 #include "Date.h"
 #include "ResourceBatchQueryService.h"
 #include "ResourceBatchService.h"
@@ -29,11 +30,12 @@ bool near(double a, double b) { return fabs(a - b) < 1e-9; }
  */
 struct Fixture {
     BurgerStore burger;
+    InMemoryInventoryRepository repository;
     ResourceBatchService service;
     ResourceBatchQueryService queries;
     int alfa, beta, gama, carne, pao;
 
-    Fixture() : burger(), service(burger), queries(burger) {
+    Fixture() : burger(), repository(burger), service(repository), queries(repository) {
         alfa = service.createSupplier("Alfa", "11.111.111/0001-11", "a@mail.com", "48h");
         beta = service.createSupplier("Beta", "22.222.222/0001-22", "b@mail.com", "24h");
         gama = service.createSupplier("Gama", "33.333.333/0001-33", "g@mail.com", "72h");

@@ -3,7 +3,6 @@
 
 #include "IResourceBatchQueries.h"
 
-class BurgerStore;
 class IInventoryRepository;
 
 /** Implements read queries over the configured application data sources. */
@@ -12,8 +11,8 @@ struct ResourceBatchQueryServiceBody;
 
 class ResourceBatchQueryService final : public IResourceBatchQueries, public Handle<ResourceBatchQueryServiceBody> {
 public:
-    explicit ResourceBatchQueryService(const BurgerStore& store);
-    ResourceBatchQueryService(const BurgerStore& store, const IInventoryRepository& repository);
+    /** The repository must outlive the service. */
+    explicit ResourceBatchQueryService(const IInventoryRepository& repository);
 
     std::vector<ResourceView> getResources() const override;
     std::vector<SupplierView> getSuppliers() const override;

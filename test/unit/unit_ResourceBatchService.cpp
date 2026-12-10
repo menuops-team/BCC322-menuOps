@@ -13,10 +13,12 @@
 #include "Batch.h"
 #include "BatchStatus.h"
 #include "BurgerStore.h"
+#include "InMemoryInventoryRepository.h"
 #include "BurgerFactory.h"
 #include "Date.h"
 #include "Resource.h"
 #include "ResourceBatchService.h"
+#include "ResourceBatchQueryService.h"
 #include "ShelfLifeTable.h"
 #include "Shipment.h"
 #include "Supplier.h"
@@ -41,8 +43,9 @@ namespace {
  */
 struct Fixture {
     BurgerStore burger;
+    InMemoryInventoryRepository repository;
     ResourceBatchService service;
-    Fixture() : burger(), service(burger) {}
+    Fixture() : burger(), repository(burger), service(repository) {}
 };
 
 /** @brief Shelf life in days used by the resource test helpers. */
@@ -164,12 +167,10 @@ BatchStatus statusOf(Fixture& fx, size_t index) {
 
 void UnitResourceBatchServiceTests::unit_ResourceBatchService_constructor() {
     BurgerStore burger;
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
 
-    assert(service.pImpl_->burgerStore == &burger);
-
-    // Estado inicial
-    assert(service.pImpl_->nextBatchId == 1);
+    assert(service.pImpl_->inventoryRepository == &repository);
 
     // O construtor nao cria nenhuma entidade
     assert(burger.getResources().empty());
@@ -180,10 +181,11 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_constructor() {
 
 void UnitResourceBatchServiceTests::unit_ResourceBatchService_destructor() {
     BurgerStore burger;
+    InMemoryInventoryRepository repository(burger);
     int resourceId;
 
     {
-        ResourceBatchService service(burger);
+        ResourceBatchService service(repository);
         resourceId = service.createResource("Carne");
     }
 
@@ -192,7 +194,7 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_destructor() {
     assert(burger.getResources().size() == 1);
 
     // Destruicao via ponteiro da interface (destrutor virtual)
-    IResourceBatchService* viaInterface = new ResourceBatchService(burger);
+    IResourceBatchService* viaInterface = new ResourceBatchService(repository);
     delete viaInterface;
 }
 
@@ -429,12 +431,10 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
 
     // Shipment aceito: abre um lote por recurso
     int shipmentId = addAcceptedShipment(fx, supplierId, resourceId, receipt, 5.0);
-    int before = fx.service.pImpl_->nextBatchId;
     vector<int> ids = fx.service.openBatches(shipmentId);
 
     assert(ids.size() == 1);
-    assert(ids[0] == before);
-    assert(fx.service.pImpl_->nextBatchId == before + 1);
+    assert(ids[0] == 1);
     assert(inventorySize(fx) == 1);
 
     vector<Batch> batches = fx.service.getPriorityBatches();
@@ -449,7 +449,6 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
 
     // Um shipment so pode ser aberto uma vez
     assert(fx.service.openBatches(shipmentId).empty());
-    assert(fx.service.pImpl_->nextBatchId == before + 1);
     assert(inventorySize(fx) == 1);
 
     // Shipment com dois recursos: dois lotes com ids unicos
@@ -461,24 +460,20 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
     assert(fx.service.acceptShipment({twoId,
         exactMeasures(fx.burger.searchShipment(twoId))}));
 
-    before = fx.service.pImpl_->nextBatchId;
     vector<int> twoIds = fx.service.openBatches(twoId);
     assert(twoIds.size() == 2);
-    assert(twoIds[0] == before);
-    assert(twoIds[1] == before + 1);
-    assert(fx.service.pImpl_->nextBatchId == before + 2);
+    assert(twoIds[0] == ids[0] + 1);
+    assert(twoIds[1] == ids[0] + 2);
     assert(inventorySize(fx) == 3);
     assert(fx.service.getPriorityBatches().size() == 3);
 
     // Shipment inexistente: nada e aberto
-    before = fx.service.pImpl_->nextBatchId;
     assert(fx.service.openBatches(shipmentId + 1000).empty());
-    assert(fx.service.pImpl_->nextBatchId == before);
+    assert(inventorySize(fx) == 3);
 
     // Shipment nao aceito: lanca e nao altera o estado
     int pendingId = fx.service.createShipment(supplierId, receipt);
     assert(throwsRuntimeError([&] { fx.service.openBatches(pendingId); }));
-    assert(fx.service.pImpl_->nextBatchId == before);
     assert(inventorySize(fx) == 3);
 
     // Tudo ou nada: um item sem vida util impede a abertura de todos
@@ -491,7 +486,6 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
         exactMeasures(fx.burger.searchShipment(mixedId))}));
 
     assert(fx.service.openBatches(mixedId).empty());
-    assert(fx.service.pImpl_->nextBatchId == before);
     assert(inventorySize(fx) == 3);
 }
 
@@ -537,16 +531,14 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_reevaluateBatchSta
     Fixture fx;
 
     // Sem lotes: nao lanca e nao altera o estado
-    int before = fx.service.pImpl_->nextBatchId;
     fx.service.reevaluateBatchStatus(makeDate(26, 11, 2026));
-    assert(fx.service.pImpl_->nextBatchId == before);
     assert(inventorySize(fx) == 0);
 
     int supplierId = addSupplier(fx);
     int resourceId = addResource(fx, "Carne");
     int shipmentId = addAcceptedShipment(fx, supplierId, resourceId,
                                          makeDate(10, 11, 2026), 5.0);
-    fx.service.openBatches(shipmentId);
+    const int batchId = fx.service.openBatches(shipmentId).at(0);
     assert(inventorySize(fx) == 1);
     // validade do lote: 20/11/2026
     assert(statusOf(fx, 0) == BatchStatus::AVAILABLE);
@@ -585,7 +577,92 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_reevaluateBatchSta
 
     // Reavaliar nao altera quantidade nem ids
     assert(fx.burger.getInventory().getBatches().at(0).getQuantity() == 5.0);
-    assert(fx.service.pImpl_->nextBatchId == before + 1);
+    assert(fx.burger.getInventory().getBatches().at(0).getId() == batchId);
+}
+
+void UnitResourceBatchServiceTests::unit_ResourceBatchService_inMemoryRepository() {
+    BurgerStore store;
+    InMemoryInventoryRepository first(store);
+    InMemoryInventoryRepository second(store);
+    ResourceBatchService commands(first);
+    ResourceBatchService otherCommands(second);
+    ResourceBatchQueryService queries(second);
+
+    const int meat = commands.createResource("Carne");
+    const int bread = otherCommands.createResource("Pao");
+    const int supplier = commands.createSupplier("Alfa", "123", "", "");
+    assert(meat == 1 && bread == 2);
+    assert(queries.getResources().size() == 2);
+    assert(!first.setShelfLife(999, 5) && !first.findShelfLife(999));
+    commands.setShelfLife(meat, 10);
+    otherCommands.setShelfLife(bread, 3);
+
+    Shipment missingSupplier = BurgerFactory::createShipmentDraft(0, 999, Date(1, 6, 2026));
+    missingSupplier.addResource(meat, 1.0);
+    assert(throwsRuntimeError([&] { first.insertShipment(missingSupplier); }));
+    Shipment missingResource = BurgerFactory::createShipmentDraft(0, supplier, Date(1, 6, 2026));
+    missingResource.addResource(999, 1.0);
+    assert(throwsRuntimeError([&] { first.insertShipment(missingResource); }));
+    assert(queries.getShipments().empty());
+
+    ShipmentDraft draft(supplier, Date(1, 6, 2026));
+    draft.resources = {{meat, 2.0}, {bread, 3.0}};
+    draft.unitPurchasePrices = {{meat, 8.0}, {bread, 1.5}};
+    const int shipmentId = commands.createShipment(draft);
+    assert(shipmentId == 1);
+    assert(!commands.acceptShipment({shipmentId, {{meat, 2.0}, {bread, 4.0}}}));
+    auto snapshot = first.findShipment(shipmentId);
+    assert(snapshot && !snapshot->isAccepted());
+    assert(snapshot->getUnitPurchasePrice(meat) == 8.0);
+    snapshot->accept();
+    snapshot->addResource(meat, 10.0);
+    assert(!second.findShipment(shipmentId)->isAccepted());
+    assert(second.findShipment(shipmentId)->getResources().at(meat) == 2.0);
+    assert(second.saveShipmentAcceptance(shipmentId));
+    assert(!first.saveShipmentAcceptance(shipmentId));
+    assert(queries.getShipments().front().accepted);
+
+    ShipmentDraft next(supplier, Date(2, 6, 2026));
+    next.resources = {{meat, 1.0}};
+    const int nextShipment = otherCommands.createShipment(next);
+    assert(nextShipment == shipmentId + 1);
+    assert(otherCommands.acceptShipment({nextShipment, {{meat, 1.0}}}));
+    const auto firstIds = commands.openBatches(shipmentId);
+    const auto nextIds = otherCommands.openBatches(nextShipment);
+    assert(firstIds.size() == 2 && firstIds[0] == 1 && firstIds[1] == 2);
+    assert(nextIds.size() == 1 && nextIds[0] == 3);
+    assert(otherCommands.openBatches(shipmentId).empty());
+
+    const int emptyShipment = commands.createShipment(supplier, Date(3, 6, 2026));
+    assert(!first.saveShipmentAcceptance(emptyShipment));
+    const int thirdShipment = commands.createShipment(draft);
+    assert(commands.acceptShipment({thirdShipment, {{meat, 2.0}, {bread, 3.0}}}));
+    const Date expiry(11, 6, 2026);
+    const std::vector<Batch> duplicateItems = {
+        Batch(10, meat, thirdShipment, 2.0, 8.0, expiry, BatchStatus::AVAILABLE),
+        Batch(11, meat, thirdShipment, 2.0, 8.0, expiry, BatchStatus::AVAILABLE)};
+    bool rejected = false;
+    try {
+        first.insertBatchesForShipment(thirdShipment, duplicateItems);
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    assert(rejected && !second.hasBatchesForShipment(thirdShipment));
+    const auto thirdIds = otherCommands.openBatches(thirdShipment);
+    assert(thirdIds.size() == 2 && thirdIds[0] == 4 && thirdIds[1] == 5);
+
+    auto updates = first.getBatches();
+    updates[0].setStatus(BatchStatus::EXPIRED);
+    updates[0].setQuantity(100.0);
+    updates.emplace_back(999, meat, shipmentId, 1.0, 0.0, expiry, BatchStatus::EXPIRED);
+    assert(throwsRuntimeError([&] { second.saveBatchStatuses(updates); }));
+    assert(first.getBatches()[0].getStatus() == BatchStatus::AVAILABLE);
+    updates.pop_back();
+    second.saveBatchStatuses(updates);
+    const auto saved = first.getBatches();
+    assert(saved[0].getStatus() == BatchStatus::EXPIRED);
+    assert(saved[0].getQuantity() == 2.0);
+    assert(queries.getBatches()[0].status == BatchStatus::EXPIRED);
 }
 
 void run_unit_test_ResourceBatchService() {
@@ -599,4 +676,5 @@ void run_unit_test_ResourceBatchService() {
     UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_getPriorityBatches();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_reevaluateBatchStatus();
+    UnitResourceBatchServiceTests::unit_ResourceBatchService_inMemoryRepository();
 }

@@ -14,7 +14,7 @@ set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 file(GLOB_RECURSE MENUOPS_CORE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/domain/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/application/*.cpp")
-add_library(LN SHARED ${MENUOPS_CORE_SOURCES})
+add_library(LN SHARED ${MENUOPS_CORE_SOURCES} src/persistence/InMemoryInventoryRepository.cpp)
 set_target_properties(LN PROPERTIES PREFIX "")
 target_include_directories(LN PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 target_include_directories(LN PRIVATE src)

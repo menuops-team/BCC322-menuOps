@@ -77,6 +77,11 @@ long daysBetween(const Date& from, const Date& to) {
            daysFromCivil(from.getYear(), from.getMonth(), from.getDay());
 }
 
+/**
+ * @brief Determines the inventory status of a batch on a reference date.
+ * @details Empty batches are depleted; expired batches are expired; batches
+ * expiring within the configured three-day window are near expiration.
+ */
 BatchStatus statusForDate(const Batch& batch, const Date& today) {
     if (batch.getQuantity() <= 0.0) return BatchStatus::DEPLETED;
 
@@ -109,13 +114,20 @@ bool consumeBefore(const Batch& a, const Batch& b) {
 
 } 
 
+/**
+ * @brief Destroys ResourceBatchService and releases its owned resources.
+ */
 ResourceBatchService::~ResourceBatchService() {}
 
+/** @copydoc ResourceBatchService::ResourceBatchService */
 ResourceBatchService::ResourceBatchService(IInventoryRepository& repository) {
     pImpl_->inventoryRepository = &repository;
 }
 
-/** @details Rejects blank or duplicate names before adding a resource to the store. */
+/**
+ * @copydoc ResourceBatchService::createResource
+ * @details Rejects blank or duplicate names before adding a resource to the repository.
+ */
 int ResourceBatchService::createResource(const std::string& name) {
     if (name.find_first_not_of(" \t\n\r\f\v") == std::string::npos) {
         throw std::runtime_error("Invalid resource data.");
@@ -124,7 +136,10 @@ int ResourceBatchService::createResource(const std::string& name) {
     return pImpl_->inventoryRepository->insertResource(name);
 }
 
-/** @details Rejects missing required data and duplicate CNPJs before storing the supplier. */
+/**
+ * @copydoc ResourceBatchService::createSupplier
+ * @details Rejects missing required data and duplicate CNPJs before storing the supplier.
+ */
 int ResourceBatchService::createSupplier(const std::string& name, const std::string& cnpj,
                                          const std::string& contact,
                                          const std::string& deliveryTerms) {
@@ -135,6 +150,9 @@ int ResourceBatchService::createSupplier(const std::string& name, const std::str
     return pImpl_->inventoryRepository->insertSupplier(name, cnpj, contact, deliveryTerms);
 }
 
+/**
+ * @brief Implements requireActiveSupplier for ResourceBatchService.
+ */
 void ResourceBatchService::requireActiveSupplier(int supplierId) const {
     const auto supplier = pImpl_->inventoryRepository->findSupplier(supplierId);
     if (!supplier) {
@@ -145,14 +163,18 @@ void ResourceBatchService::requireActiveSupplier(int supplierId) const {
     }
 }
 
-/** @details The supplier must exist and be active, and the receipt date must be valid. */
+/**
+ * @brief Creates a shipment record for the specified supplier and receipt date.
+ * @details The supplier must exist and be active, and the receipt date must be valid.
+ */
 int ResourceBatchService::createShipment(int supplierId, const Date& receiptDate) {
     return createShipment(BurgerFactory::createShipmentDraft(0, supplierId, receiptDate));
 }
 
 /**
+ * @brief Registers a shipment draft with its declared quantities and prices.
  * @details Validates the supplier, date, resource identifiers and quantities before storage.
- *          The service stores a copy and assigns it a new identifier; failures store nothing.
+ * The service stores a copy and assigns it a new identifier; failures store nothing.
  */
 int ResourceBatchService::createShipment(const ShipmentDraft& draft) {
     if (draft.resources.empty()) {
@@ -169,6 +191,10 @@ int ResourceBatchService::createShipment(const ShipmentDraft& draft) {
     }
     return createShipment(shipment);
 }
+/**
+ * @brief Validates and stores an existing shipment record.
+ * @details Revalidates the supplier, receipt date, declared resource identifiers, and quantities.
+ */
 int ResourceBatchService::createShipment(const Shipment& shipment) {
     requireActiveSupplier(shipment.getSupplierId());
     if (!shipment.getReceiptDate().isValid()) 
@@ -188,7 +214,10 @@ int ResourceBatchService::createShipment(const Shipment& shipment) {
     return pImpl_->inventoryRepository->insertShipment(shipment);
 }
 
-/** @details Acceptance occurs only when the shipment is pending and every measured quantity matches. */
+/**
+ * @copydoc ResourceBatchService::acceptShipment
+ * @details Acceptance occurs only when the shipment is pending and every measured quantity matches.
+ */
 bool ResourceBatchService::acceptShipment(const ShipmentInspection& inspection) {
     const int shipmentId = inspection.shipmentId;
     const auto shipment = pImpl_->inventoryRepository->findShipment(shipmentId);
@@ -198,8 +227,9 @@ bool ResourceBatchService::acceptShipment(const ShipmentInspection& inspection) 
 }
 
 /**
- * @details Expiration is calculated from the receipt date and each resource's shelf life.
- *          All items are validated before any batch is stored, so creation is all-or-nothing.
+ * @copydoc ResourceBatchService::openBatches
+ * @details Derives each expiration date from receipt date and shelf life.
+ * Validates every item before storing any batch, so the shipment is all-or-nothing.
  */
 std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
     const auto shipment = pImpl_->inventoryRepository->findShipment(shipmentId);
@@ -237,7 +267,10 @@ std::vector<int> ResourceBatchService::openBatches(int shipmentId) {
     return pImpl_->inventoryRepository->insertBatchesForShipment(shipmentId, created);
 }
 
-/** @details Rejects unknown resources and non-positive shelf-life periods. */
+/**
+ * @copydoc ResourceBatchService::setShelfLife
+ * @details Rejects unknown resources and non-positive shelf-life periods.
+ */
 void ResourceBatchService::setShelfLife(int resourceId, int days) {
     if (days <= 0) {
         throw std::runtime_error("Shelf life must be positive.");
@@ -246,7 +279,10 @@ void ResourceBatchService::setShelfLife(int resourceId, int days) {
         throw std::runtime_error("Resource not found.");
     }
 }
-/** @details Recalculates depleted, expired, near-expiration and available batch states. */
+/**
+ * @copydoc ResourceBatchService::reevaluateBatchStatus
+ * @details Recalculates depleted, expired, near-expiration and available batch states.
+ */
 void ResourceBatchService::reevaluateBatchStatus(const Date& today) {
     if (!today.isValid()) return;
 
@@ -257,7 +293,10 @@ void ResourceBatchService::reevaluateBatchStatus(const Date& today) {
     pImpl_->inventoryRepository->saveBatchStatuses(batches);
 }
 
-/** @details Sorts usable batches by expiration date, then by identifier to break ties. */
+/**
+ * @copydoc ResourceBatchService::getPriorityBatches
+ * @details Sorts usable batches by expiration date, then by identifier to break ties.
+ */
 std::vector<Batch> ResourceBatchService::getPriorityBatches() const {
     const auto all = pImpl_->inventoryRepository->getBatches();
 

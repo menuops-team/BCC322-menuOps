@@ -1,3 +1,8 @@
+/**
+ * @file ReceivingPage.cpp
+ * @brief Implements the Qt presentation component for Receiving.
+ */
+
 #include "ReceivingPage.h"
 
 #include "IResourceBatchQueries.h"
@@ -122,6 +127,9 @@ ReceivingPage::ReceivingPage(IResourceBatchService& commands, IResourceBatchQuer
     refreshData();
 }
 
+/**
+ * @brief Adds an editable row for one declared shipment item.
+ */
 void ReceivingPage::addDeclaredItemRow() {
     const int row = declaredItems_->rowCount();
     declaredItems_->insertRow(row);
@@ -142,6 +150,9 @@ void ReceivingPage::addDeclaredItemRow() {
     declaredItems_->setCellWidget(row, 2, unitPrice);
 }
 
+/**
+ * @brief Reloads supplier, resource, and shipment data for the receiving view.
+ */
 void ReceivingPage::refreshData(int selectShipmentId) {
     const int selectedSupplier = supplierSelector_->currentData().toInt();
     supplierSelector_->clear();
@@ -212,6 +223,9 @@ void ReceivingPage::refreshData(int selectShipmentId) {
     refreshInspectionItems();
 }
 
+/**
+ * @brief Rebuilds the inspection controls from the selected shipment.
+ */
 void ReceivingPage::refreshInspectionItems() {
     measuredItems_->setRowCount(0);
     const int shipmentId = inspectionSelector_->currentData().toInt();
@@ -248,6 +262,9 @@ void ReceivingPage::refreshInspectionItems() {
     }
 }
 
+/**
+ * @brief Creates a shipment using the values entered in the receiving form.
+ */
 void ReceivingPage::createShipment() {
     if (supplierSelector_->currentIndex() < 0) {
         QMessageBox::warning(this, QStringLiteral("Fornecedor necessário"),
@@ -294,6 +311,9 @@ void ReceivingPage::createShipment() {
     }
 }
 
+/**
+ * @brief Submits measured quantities for the selected shipment inspection.
+ */
 void ReceivingPage::acceptShipment() {
     if (inspectionSelector_->currentIndex() < 0) {
         QMessageBox::warning(this, QStringLiteral("Nenhuma remessa pendente"),
@@ -323,6 +343,9 @@ void ReceivingPage::acceptShipment() {
     }
 }
 
+/**
+ * @brief Requests batch creation for the selected accepted shipment.
+ */
 void ReceivingPage::openBatches() {
     if (acceptedShipmentSelector_->currentIndex() < 0) {
         QMessageBox::warning(this, QStringLiteral("Nenhuma remessa aceita"),
@@ -348,6 +371,9 @@ void ReceivingPage::openBatches() {
     }
 }
 
+/**
+ * @brief Reloads the data displayed by the page.
+ */
 void ReceivingPage::refresh() {
     refreshData();
 }

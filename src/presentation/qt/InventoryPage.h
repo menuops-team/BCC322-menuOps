@@ -1,3 +1,8 @@
+/**
+ * @file InventoryPage.h
+ * @brief Implements the Qt presentation component for Inventory.
+ */
+
 #ifndef MENUOPS_INVENTORY_PAGE_H
 #define MENUOPS_INVENTORY_PAGE_H
 

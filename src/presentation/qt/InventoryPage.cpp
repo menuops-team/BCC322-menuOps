@@ -1,3 +1,8 @@
+/**
+ * @file InventoryPage.cpp
+ * @brief Implements the Qt presentation component for Inventory.
+ */
+
 #include "InventoryPage.h"
 
 #include "IResourceBatchQueries.h"
@@ -34,6 +39,9 @@ QString statusText(BatchStatus status) {
 }
 }
 
+/**
+ * @brief Constructs InventoryPage and initializes the object.
+ */
 InventoryPage::InventoryPage(IResourceBatchService& commands, IResourceBatchQueries& queries,
                              QWidget* parent)
     : QWidget(parent), commands_(commands), queries_(queries),
@@ -113,6 +121,9 @@ InventoryPage::InventoryPage(IResourceBatchService& commands, IResourceBatchQuer
     refreshBatches();
 }
 
+/**
+ * @brief Reloads the resource list shown by the page.
+ */
 void InventoryPage::refreshResources() {
     const int selected = resourceSelector_->currentData().toInt();
     resourceSelector_->clear();
@@ -123,6 +134,9 @@ void InventoryPage::refreshResources() {
     if (index >= 0) resourceSelector_->setCurrentIndex(index);
 }
 
+/**
+ * @brief Reloads the inventory batch list shown by the page.
+ */
 void InventoryPage::refreshBatches() {
     model_->removeRows(0, model_->rowCount());
     const std::vector<BatchView> batches = priorityOnly_
@@ -140,6 +154,9 @@ void InventoryPage::refreshBatches() {
     }
 }
 
+/**
+ * @brief Reloads the data displayed by the page.
+ */
 void InventoryPage::refresh() {
     refreshResources();
     refreshBatches();

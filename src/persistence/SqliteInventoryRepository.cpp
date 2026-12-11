@@ -1,3 +1,8 @@
+/**
+ * @file SqliteInventoryRepository.cpp
+ * @brief Implements the SqliteInventoryRepository persistence adapter.
+ */
+
 #include "SqliteInventoryRepository.h"
 
 #include <sqlite3.h>
@@ -15,18 +20,21 @@ namespace {
 
 using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
 
+/** @brief Converts unexpected SQLite result codes into runtime errors. */
 void checkResult(sqlite3* database, int result, int expected = SQLITE_OK) {
     if (result != expected) {
         throw std::runtime_error(database ? sqlite3_errmsg(database) : sqlite3_errstr(result));
     }
 }
 
+/** @brief Executes a SQL statement that does not return rows. */
 void execute(sqlite3* database, const char* sql) {
     checkResult(database, sqlite3_exec(database, sql, nullptr, nullptr, nullptr));
 }
 
 class WriteTransaction {
 public:
+    /** @brief Begins an immediate transaction to serialize database writes. */
     explicit WriteTransaction(sqlite3* database) : database_(database) {
         execute(database_, "BEGIN IMMEDIATE");
     }
@@ -34,12 +42,14 @@ public:
     WriteTransaction(const WriteTransaction&) = delete;
     WriteTransaction& operator=(const WriteTransaction&) = delete;
 
+    /** @brief Rolls back automatically unless the transaction was committed. */
     ~WriteTransaction() {
         if (!committed_) {
             sqlite3_exec(database_, "ROLLBACK", nullptr, nullptr, nullptr);
         }
     }
 
+    /** @brief Commits the transaction and disables rollback. */
     void commit() {
         execute(database_, "COMMIT");
         committed_ = true;
@@ -50,17 +60,20 @@ private:
     bool committed_ = false;
 };
 
+/** @brief Prepares a SQL statement with automatic finalization on scope exit. */
 Statement prepare(sqlite3* database, const char* sql) {
     sqlite3_stmt* statement = nullptr;
     checkResult(database, sqlite3_prepare_v2(database, sql, -1, &statement, nullptr));
     return Statement(statement, sqlite3_finalize);
 }
 
+/** @brief Binds UTF-8 text with transient ownership to a prepared statement. */
 void bindText(sqlite3* database, sqlite3_stmt* statement, int index, const std::string& value) {
     checkResult(database, sqlite3_bind_text64(statement, index, value.data(), value.size(),
                                               SQLITE_TRANSIENT, SQLITE_UTF8));
 }
 
+/** @brief Executes an insert, returns its row identifier, and reports duplicates clearly. */
 int insertAndGetId(sqlite3* database, sqlite3_stmt* statement, const char* duplicateMessage = nullptr) {
     const int result = sqlite3_step(statement);
     if (duplicateMessage && result == SQLITE_CONSTRAINT &&
@@ -73,6 +86,7 @@ int insertAndGetId(sqlite3* database, sqlite3_stmt* statement, const char* dupli
     return id;
 }
 
+/** @brief Executes an update and reports whether it returned a matching row. */
 bool updateReturnedRow(sqlite3* database, sqlite3_stmt* statement) {
     const int result = sqlite3_step(statement);
     if (result == SQLITE_DONE) {
@@ -83,6 +97,7 @@ bool updateReturnedRow(sqlite3* database, sqlite3_stmt* statement) {
     return true;
 }
 
+/** @brief Adds the unit-price column to databases created by earlier versions. */
 void ensureShipmentItemPrices(sqlite3* database) {
     {
         const auto statement = prepare(database,
@@ -98,6 +113,10 @@ void ensureShipmentItemPrices(sqlite3* database) {
     )sql");
 }
 
+/**
+ * @brief Applies the supported SQLite schema migrations atomically.
+ * @throws std::runtime_error If the database schema version is unsupported.
+ */
 void migrate(sqlite3* database) {
     WriteTransaction transaction(database);
     int version;
@@ -120,6 +139,7 @@ void migrate(sqlite3* database) {
     transaction.commit();
 }
 
+/** @brief Reads a non-null text column, throwing when SQLite returns null. */
 std::string readText(sqlite3_stmt* statement, int column) {
     const auto* value = reinterpret_cast<const char*>(sqlite3_column_text(statement, column));
     if (value == nullptr) {
@@ -128,15 +148,18 @@ std::string readText(sqlite3_stmt* statement, int column) {
     return std::string(value, sqlite3_column_bytes(statement, column));
 }
 
+/** @brief Converts the current resource row into its read projection. */
 ResourceView readResource(sqlite3_stmt* statement) {
     return {sqlite3_column_int(statement, 0), readText(statement, 1)};
 }
 
+/** @brief Converts the current supplier row into its read projection. */
 SupplierView readSupplier(sqlite3_stmt* statement) {
     return {sqlite3_column_int(statement, 0), readText(statement, 1), readText(statement, 2),
             readText(statement, 3), readText(statement, 4), sqlite3_column_int(statement, 5) != 0};
 }
 
+/** @brief Formats a date as zero-padded ISO 8601 calendar text. */
 std::string formatDate(const Date& date) {
     std::ostringstream value;
     value.imbue(std::locale::classic());
@@ -145,6 +168,7 @@ std::string formatDate(const Date& date) {
     return value.str();
 }
 
+/** @brief Parses and validates a stored ISO calendar date. */
 Date readDate(sqlite3_stmt* statement, int column) {
     std::istringstream value(readText(statement, column));
     value.imbue(std::locale::classic());
@@ -166,6 +190,7 @@ constexpr char shipmentRows[] =
     "SELECT s.id, s.supplier_id, s.receipt_date, s.accepted, i.resource_id, i.quantity, i.unit_purchase_price "
     "FROM shipments s LEFT JOIN shipment_items i ON i.shipment_id = s.id ";
 
+/** @brief Groups joined shipment and item rows into shipment projections. */
 std::vector<ShipmentView> readShipments(sqlite3* database, sqlite3_stmt* statement) {
     std::vector<ShipmentView> shipments;
     int result = sqlite3_step(statement);
@@ -186,6 +211,7 @@ std::vector<ShipmentView> readShipments(sqlite3* database, sqlite3_stmt* stateme
     return shipments;
 }
 
+/** @brief Checks whether SQLite already contains a batch for the shipment. */
 bool shipmentHasBatches(sqlite3* database, int shipmentId) {
     const auto statement = prepare(database, "SELECT EXISTS(SELECT 1 FROM batches WHERE shipment_id = ?)");
     checkResult(database, sqlite3_bind_int(statement.get(), 1, shipmentId));
@@ -195,8 +221,12 @@ bool shipmentHasBatches(sqlite3* database, int shipmentId) {
 
 } // namespace
 
+/**
+ * @copydoc SqliteInventoryRepository::~SqliteInventoryRepository
+ */
 SqliteInventoryRepository::~SqliteInventoryRepository() = default;
 
+/** @copydoc SqliteInventoryRepository::SqliteInventoryRepository */
 SqliteInventoryRepository::SqliteInventoryRepository(const std::string& databasePath) {
     sqlite3* connection = nullptr;
     const int result = sqlite3_open(databasePath.c_str(), &connection);
@@ -207,6 +237,9 @@ SqliteInventoryRepository::SqliteInventoryRepository(const std::string& database
     migrate(connection);
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::insertResource
+ */
 int SqliteInventoryRepository::insertResource(const std::string& name) {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -215,6 +248,9 @@ int SqliteInventoryRepository::insertResource(const std::string& name) {
     return insertAndGetId(database, statement.get(), "Resource already exists.");
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::findResource
+ */
 std::optional<ResourceView> SqliteInventoryRepository::findResource(int resourceId) const {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -228,6 +264,9 @@ std::optional<ResourceView> SqliteInventoryRepository::findResource(int resource
     return readResource(statement.get());
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::getResources
+ */
 std::vector<ResourceView> SqliteInventoryRepository::getResources() const {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -243,6 +282,9 @@ std::vector<ResourceView> SqliteInventoryRepository::getResources() const {
     return resources;
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::setShelfLife
+ */
 bool SqliteInventoryRepository::setShelfLife(int resourceId, int days) {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -253,6 +295,9 @@ bool SqliteInventoryRepository::setShelfLife(int resourceId, int days) {
     return updateReturnedRow(database, statement.get());
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::findShelfLife
+ */
 std::optional<int> SqliteInventoryRepository::findShelfLife(int resourceId) const {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -269,6 +314,9 @@ std::optional<int> SqliteInventoryRepository::findShelfLife(int resourceId) cons
     return sqlite3_column_int(statement.get(), 0);
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::insertSupplier
+ */
 int SqliteInventoryRepository::insertSupplier(const std::string& name, const std::string& cnpj,
     const std::string& contact, const std::string& deliveryTerms) {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
@@ -282,6 +330,9 @@ int SqliteInventoryRepository::insertSupplier(const std::string& name, const std
     return insertAndGetId(database, statement.get(), "Supplier already exists.");
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::findSupplier
+ */
 std::optional<SupplierView> SqliteInventoryRepository::findSupplier(int supplierId) const {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -296,6 +347,9 @@ std::optional<SupplierView> SqliteInventoryRepository::findSupplier(int supplier
     return readSupplier(statement.get());
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::getSuppliers
+ */
 std::vector<SupplierView> SqliteInventoryRepository::getSuppliers() const {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -312,6 +366,9 @@ std::vector<SupplierView> SqliteInventoryRepository::getSuppliers() const {
     return suppliers;
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::insertShipment
+ */
 int SqliteInventoryRepository::insertShipment(const Shipment& shipment) {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -339,6 +396,9 @@ int SqliteInventoryRepository::insertShipment(const Shipment& shipment) {
     return shipmentId;
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::findShipment
+ */
 std::unique_ptr<Shipment> SqliteInventoryRepository::findShipment(int shipmentId) const {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -361,6 +421,9 @@ std::unique_ptr<Shipment> SqliteInventoryRepository::findShipment(int shipmentId
     return shipment;
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::getShipments
+ */
 std::vector<ShipmentView> SqliteInventoryRepository::getShipments() const {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -369,6 +432,9 @@ std::vector<ShipmentView> SqliteInventoryRepository::getShipments() const {
     return readShipments(database, statement.get());
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::saveShipmentAcceptance
+ */
 bool SqliteInventoryRepository::saveShipmentAcceptance(int shipmentId) {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -382,11 +448,19 @@ bool SqliteInventoryRepository::saveShipmentAcceptance(int shipmentId) {
     return updateReturnedRow(database, statement.get());
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::hasBatchesForShipment
+ */
 bool SqliteInventoryRepository::hasBatchesForShipment(int shipmentId) const {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     return shipmentHasBatches(pImpl_->database_.get(), shipmentId);
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::insertBatchesForShipment
+ * @details Uses one write transaction so the shipment's batch set is stored
+ * completely or rolled back.
+ */
 std::vector<int> SqliteInventoryRepository::insertBatchesForShipment(
     int shipmentId, const std::vector<Batch>& batches
 ) {
@@ -435,6 +509,9 @@ std::vector<int> SqliteInventoryRepository::insertBatchesForShipment(
     return ids;
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::getBatches
+ */
 std::vector<Batch> SqliteInventoryRepository::getBatches() const {
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
@@ -457,6 +534,10 @@ std::vector<Batch> SqliteInventoryRepository::getBatches() const {
     return batches;
 }
 
+/**
+ * @copydoc SqliteInventoryRepository::saveBatchStatuses
+ * @details Persists the supplied status updates inside a single write transaction.
+ */
 void SqliteInventoryRepository::saveBatchStatuses(const std::vector<Batch>& batches) {
     if (batches.empty()) return;
 

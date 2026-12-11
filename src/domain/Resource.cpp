@@ -11,27 +11,48 @@
 
 using namespace std;
 
+/**
+ * @brief Constructs Resource and copies the existing state into the new object.
+ */
 Resource::Resource(const Resource& other) : Handle<ResourceBody>(other) {}
 
+/**
+ * @brief Constructs Resource and initializes the object.
+ */
 Resource::Resource(int id, const std::string& name) {
     setId(id);
     setName(name);
 }
 
+/**
+ * @brief Assigns another Resource state to this object.
+ */
 Resource& Resource::operator=(const Resource& other) {
     Handle<ResourceBody>::operator=(other);
     return *this;
 }
 
+/**
+ * @copydoc Resource::~Resource
+ */
 Resource::~Resource() = default;
 
+/**
+ * @copydoc Resource::getId
+ */
 int Resource::getId() const {
     return pImpl_->id;
 }
+/**
+ * @copydoc Resource::getName
+ */
 string Resource::getName() const {
     return pImpl_->name;
 }
 
+/**
+ * @copydoc Resource::setId
+ */
 void Resource::setId(int id) {
     makeUnique(pImpl_);
     if (id <= 0) {
@@ -39,6 +60,9 @@ void Resource::setId(int id) {
     }
     pImpl_->id = id;
 }
+/**
+ * @copydoc Resource::setName
+ */
 void Resource::setName(const string& name) {
     makeUnique(pImpl_);
     if (name.find_first_not_of(" \t\n\r\f\v") == string::npos) {
@@ -47,5 +71,11 @@ void Resource::setName(const string& name) {
     pImpl_->name = name;
 }
 
+/**
+ * @copydoc Resource::hasId
+ */
 bool Resource::hasId(int id) const { return pImpl_->id == id; }
+/**
+ * @copydoc Resource::hasName
+ */
 bool Resource::hasName(const string& name) const { return pImpl_->name == name; }

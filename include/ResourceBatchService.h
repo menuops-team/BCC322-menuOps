@@ -19,8 +19,6 @@ public:
     int createResource(const std::string& name) override;
     int createSupplier(const std::string& name, const std::string& cnpj,
         const std::string& contact, const std::string& deliveryTerms) override;
-    /** Registers a shipment header without items. */
-    int createShipment(int supplierId, const DateInput& receiptDate) override;
     int createShipment(const ShipmentDraft& draft) override;
     bool acceptShipment(const ShipmentInspection& inspection) override;
     OpenBatchesResult openBatches(int shipmentId) override;

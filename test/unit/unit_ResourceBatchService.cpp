@@ -45,6 +45,13 @@ Date date(int day, int month, int year) {
     return Date(day, month, year);
 }
 
+/** @brief Inserts an empty shipment directly for tests that seed repository state. */
+int insertEmptyShipmentForTest(InMemoryInventoryRepository& repository, int supplierId,
+                               const DateInput& receiptDate) {
+    return repository.insertShipment(Shipment::create(
+        supplierId, date(receiptDate.day, receiptDate.month, receiptDate.year)));
+}
+
 template <typename Action>
 bool throwsRuntimeError(Action action) {
     try {
@@ -156,30 +163,6 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_createSupplier() {
     assert(fixture.queries.getSuppliers().size() == 2);
 }
 
-void UnitResourceBatchServiceTests::unit_ResourceBatchService_createShipmentByDate() {
-    Fixture fixture;
-    const int supplierId = addSupplier(fixture);
-    const DateInput receipt = inputDate(26, 11, 2026);
-
-    const int firstId = fixture.commands.createShipment(supplierId, receipt);
-    const int secondId = fixture.commands.createShipment(supplierId, inputDate(27, 11, 2026));
-    assert(firstId == 1 && secondId == firstId + 1);
-    assert(fixture.queries.getShipments().size() == 2);
-
-    const ShipmentView saved = shipmentView(fixture, firstId);
-    assert(saved.id == firstId && saved.supplierId == supplierId);
-    assert(saved.receiptDate == date(26, 11, 2026));
-    assert(!saved.accepted && saved.resources.empty());
-
-    assert(throwsRuntimeError([&] {
-        fixture.commands.createShipment(supplierId + 1000, receipt);
-    }));
-    assert(throwsRuntimeError([&] {
-        fixture.commands.createShipment(supplierId, inputDate(31, 2, 2026));
-    }));
-    assert(fixture.queries.getShipments().size() == 2);
-}
-
 void UnitResourceBatchServiceTests::unit_ResourceBatchService_createShipmentFromDraft() {
     Fixture fixture;
     const int supplierId = addSupplier(fixture);
@@ -209,6 +192,8 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_createShipmentFrom
     ShipmentDraft invalidDate(supplierId, inputDate(31, 2, 2026));
     invalidDate.resources.emplace(resourceId, 1.0);
     assert(throwsRuntimeError([&] { fixture.commands.createShipment(invalidDate); }));
+    ShipmentDraft emptyDraft(supplierId, inputDate(26, 11, 2026));
+    assert(throwsRuntimeError([&] { fixture.commands.createShipment(emptyDraft); }));
     assert(fixture.queries.getShipments().size() == 2);
 }
 
@@ -280,7 +265,8 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
 
     const OpenBatchesResult missing = fixture.commands.openBatches(shipmentId + 1000);
     assert(missing.status == OpenBatchesStatus::ShipmentNotFound);
-    const int pendingId = fixture.commands.createShipment(supplierId, inputDate(10, 11, 2026));
+    const int pendingId = insertEmptyShipmentForTest(
+        fixture.repository, supplierId, inputDate(10, 11, 2026));
     assert(fixture.commands.openBatches(pendingId).status == OpenBatchesStatus::ShipmentNotAccepted);
 
     const int noShelfLife = fixture.commands.createResource("Alface");
@@ -464,7 +450,6 @@ void run_unit_test_ResourceBatchService() {
     UnitResourceBatchServiceTests::unit_ResourceBatchService_destructor();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_createResource();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_createSupplier();
-    UnitResourceBatchServiceTests::unit_ResourceBatchService_createShipmentByDate();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_createShipmentFromDraft();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_acceptShipment();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches();

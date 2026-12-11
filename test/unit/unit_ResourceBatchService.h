@@ -29,10 +29,6 @@ public:
      */
     static void unit_ResourceBatchService_createSupplier();
     /**
-     * @brief Tests creating ShipmentByDate through ResourceBatchService.
-     */
-    static void unit_ResourceBatchService_createShipmentByDate();
-    /**
      * @brief Tests registering shipments from a draft.
      */
     static void unit_ResourceBatchService_createShipmentFromDraft();

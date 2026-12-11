@@ -1,3 +1,8 @@
+/**
+ * @file sqlite_inventory.cpp
+ * @brief Integration tests for SQLite inventory persistence.
+ */
+
 #include "BurgerFactory.h"
 #include "ResourceBatchQueryService.h"
 #include "ResourceBatchService.h"
@@ -16,6 +21,7 @@
 
 namespace {
 
+/** @brief Creates a temporary directory and removes it when the fixture is destroyed. */
 class TemporaryDirectory {
 public:
     TemporaryDirectory()
@@ -35,12 +41,14 @@ public:
     const std::filesystem::path path;
 };
 
+/** @brief Fails the current integration test when a condition is false. */
 void require(bool condition, const char* message) {
     if (!condition) {
         throw std::runtime_error(message);
     }
 }
 
+/** @brief Verifies that an action throws an exception with the expected message. */
 template <typename Action>
 void requireError(Action action, const char* expectedMessage) {
     try {
@@ -54,6 +62,7 @@ void requireError(Action action, const char* expectedMessage) {
     throw std::runtime_error(std::string("Expected error: ") + expectedMessage);
 }
 
+/** @brief Executes SQL used to prepare or migrate an integration-test database. */
 void executeTestSql(const std::string& databasePath, const char* sql) {
     sqlite3* connection = nullptr;
     const int result = sqlite3_open(databasePath.c_str(), &connection);
@@ -63,6 +72,7 @@ void executeTestSql(const std::string& databasePath, const char* sql) {
     require(status == SQLITE_OK, sqlite3_errmsg(database.get()));
 }
 
+/** @brief Verifies that resources and shelf-life data persist after reopening SQLite. */
 void testResourcePersistence(const std::string& databasePath) {
     int resourceId;
     {
@@ -103,6 +113,7 @@ void testResourcePersistence(const std::string& databasePath) {
             "Batch expiration should use the saved shelf life.");
 }
 
+/** @brief Verifies supplier persistence and migration from the previous schema. */
 void testSupplierPersistence(const std::string& databasePath) {
     executeTestSql(databasePath, R"sql(
         CREATE TABLE resources (
@@ -161,6 +172,7 @@ void testSupplierPersistence(const std::string& databasePath) {
     }, "Supplier not found.");
 }
 
+/** @brief Verifies shipment, item, and batch persistence across repository instances. */
 void testShipmentPersistence(const std::string& databasePath) {
     const Date receiptDate(29, 2, 2024);
     constexpr double blendPrice = 22.75;
@@ -297,6 +309,7 @@ void testShipmentPersistence(const std::string& databasePath) {
             "Both services should exclude expired batches from consumption priority.");
 }
 
+/** @brief Verifies loading and using shipment items without a stored unit price. */
 void testLegacyShipmentItemPrice(const std::string& databasePath) {
     int resourceId, shipmentId;
     {
@@ -326,6 +339,7 @@ void testLegacyShipmentItemPrice(const std::string& databasePath) {
 
 } // namespace
 
+/** @brief Runs all SQLite persistence integration tests. */
 int main() {
     try {
         const TemporaryDirectory directory;

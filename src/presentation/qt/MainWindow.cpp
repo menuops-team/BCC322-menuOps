@@ -5,12 +5,6 @@
 
 #include "MainWindow.h"
 
-#include "InventoryPage.h"
-#include "ReceivingPage.h"
-#include "ReportsPage.h"
-#include "ResourcesPage.h"
-#include "SupplierPage.h"
-
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -19,12 +13,7 @@
 #include <QWidget>
 #include <utility>
 
-MainWindow::MainWindow(IResourceCatalog& catalog, ISupplierRegistry& suppliers,
-                       IReceiving& receiving, IStockMaintenance& stock,
-                       IResourceQueries& resourceQueries, ISupplierQueries& supplierQueries,
-                       IShipmentQueries& shipmentQueries, IBatchQueries& batchQueries,
-                       ISupplierReports& reports,
-                       QWidget* parent)
+MainWindow::MainWindow(std::vector<MainWindowPage> pages, QWidget* parent)
     : QMainWindow(parent), navigation_(new QListWidget(this)),
       pages_(new QStackedWidget(this)) {
     setWindowTitle(QStringLiteral("MenuOps"));
@@ -36,17 +25,9 @@ MainWindow::MainWindow(IResourceCatalog& catalog, ISupplierRegistry& suppliers,
 
     addPage(QStringLiteral("Visão geral"), createPlaceholderPage(QStringLiteral("Visão geral"),
         QStringLiteral("Indicadores e alertas serão implementados aqui.")));
-    auto* resourcesPage = new ResourcesPage(catalog, resourceQueries, pages_);
-    addPage(QStringLiteral("Recursos"), resourcesPage, [resourcesPage]() { resourcesPage->refresh(); });
-    auto* inventoryPage = new InventoryPage(stock, resourceQueries, batchQueries, pages_);
-    addPage(QStringLiteral("Estoque"), inventoryPage, [inventoryPage]() { inventoryPage->refresh(); });
-    auto* supplierPage = new SupplierPage(suppliers, supplierQueries, pages_);
-    addPage(QStringLiteral("Fornecedores"), supplierPage, [supplierPage]() { supplierPage->refresh(); });
-    auto* receivingPage = new ReceivingPage(receiving, resourceQueries, supplierQueries,
-                                           shipmentQueries, pages_);
-    addPage(QStringLiteral("Recebimentos"), receivingPage, [receivingPage]() { receivingPage->refresh(); });
-    auto* reportsPage = new ReportsPage(resourceQueries, reports, pages_);
-    addPage(QStringLiteral("Relatórios"), reportsPage, [reportsPage]() { reportsPage->refresh(); });
+    for (MainWindowPage& page : pages) {
+        addPage(page.title, page.widget, std::move(page.refresh));
+    }
 
     layout->addWidget(navigation_);
     layout->addWidget(pages_, 1);

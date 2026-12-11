@@ -15,6 +15,7 @@
 #include "ISupplierRegistry.h"
 #include "InMemoryInventoryRepository.h"
 #include "MainWindow.h"
+#include "MainWindowComposition.h"
 #include "ReceivingPage.h"
 #include "ReportsPage.h"
 #include "ResourceBatchQueryService.h"
@@ -138,8 +139,8 @@ private slots:
         InMemoryInventoryRepository repository(burger);
         ResourceBatchService commands(repository);
         ResourceBatchQueryService queries(repository);
-        MainWindow window(commands, commands, commands, commands,
-                          queries, queries, queries, queries, queries);
+        MainWindow window(createMainWindowPages(
+            {commands, commands, commands, commands, queries, queries, queries, queries, queries}));
         window.show();
 
         QListWidget* navigation = window.findChild<QListWidget*>();
@@ -206,8 +207,8 @@ private slots:
         ShipmentQueries shipments;
         BatchQueries batches;
         SupplierReports reports;
-        MainWindow window(resources, suppliers, receiving, stock,
-                          resources, suppliers, shipments, batches, reports);
+        MainWindow window(createMainWindowPages(
+            {resources, suppliers, receiving, stock, resources, suppliers, shipments, batches, reports}));
 
         auto* navigation = window.findChild<QListWidget*>();
         QVERIFY(navigation != nullptr);
@@ -253,8 +254,8 @@ private slots:
         ShipmentQueries shipments;
         BatchQueries batches;
         SupplierReports reports;
-        MainWindow window(resources, suppliers, receiving, stock,
-                          resources, suppliers, shipments, batches, reports);
+        MainWindow window(createMainWindowPages(
+            {resources, suppliers, receiving, stock, resources, suppliers, shipments, batches, reports}));
 
         auto* navigation = window.findChild<QListWidget*>();
         QVERIFY(navigation != nullptr);

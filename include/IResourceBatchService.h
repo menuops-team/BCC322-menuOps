@@ -49,7 +49,10 @@ public:
      * @return Identifier assigned to the shipment.
      */
     virtual int createShipment(int supplierId, const Date& receiptDate) = 0;
-    /** Registers a shipment draft with its declared resource quantities. */
+    /** Registers a shipment draft with its declared quantities and unit prices.
+     * @param draft Supplier, receipt date, resource quantities, and optional unit prices.
+     * @return Identifier assigned to the shipment.
+     */
     virtual int createShipment(const ShipmentDraft& draft) = 0;
 
     /**
@@ -77,7 +80,10 @@ public:
      * @param today Date used to evaluate expiration and remaining quantity.
      */
     virtual void reevaluateBatchStatus(const Date& today) = 0;
-    /** Configures the expiration period used when opening batches. */
+    /** Configures how many days after receipt a resource's batch expires.
+     * @param resourceId Identifier of a registered resource.
+     * @param days Shelf life in days.
+     */
     virtual void setShelfLife(int resourceId, int days) = 0;
 
     /**

@@ -6,6 +6,8 @@
 #ifndef DATE_H
 #define DATE_H
 
+#include <cstdint>
+
 #include "HandleBody.h"
 struct DateBody;
 
@@ -89,6 +91,12 @@ public:
      * @return true if the date is valid, false otherwise.
      */
     bool isValid() const;
+
+    /** Shifts by calendar days, with negative values moving backward. */
+    Date addDays(int days) const;
+
+    /** Returns the signed number of calendar days from this date to another. */
+    std::int64_t daysBetween(const Date& other) const;
 
     /**
      * @brief Compares this date with another date.

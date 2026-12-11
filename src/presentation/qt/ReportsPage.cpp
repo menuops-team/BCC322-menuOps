@@ -6,6 +6,7 @@
 #include "ReportsPage.h"
 
 #include "IResourceBatchQueries.h"
+#include "IResourceQueries.h"
 
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -38,8 +39,10 @@ QString money(double value) { return QStringLiteral("R$ %1").arg(value, 0, 'f', 
 /**
  * @brief Constructs ReportsPage and initializes the object.
  */
-ReportsPage::ReportsPage(IResourceBatchQueries& queries, QWidget* parent)
-    : QWidget(parent), queries_(queries), resourceSelector_(new QComboBox(this)),
+ReportsPage::ReportsPage(IResourceQueries& resourceQueries, ISupplierReports& reports,
+                         QWidget* parent)
+    : QWidget(parent), resourceQueries_(resourceQueries), reports_(reports),
+      resourceSelector_(new QComboBox(this)),
       cheapestSupplier_(new QLabel(this)), performanceModel_(new QStandardItemModel(this)),
       rankingModel_(new QStandardItemModel(this)), pricesModel_(new QStandardItemModel(this)),
       acceptanceModel_(new QStandardItemModel(this)) {
@@ -91,7 +94,7 @@ ReportsPage::ReportsPage(IResourceBatchQueries& queries, QWidget* parent)
 void ReportsPage::refreshResources() {
     const int selected = resourceSelector_->currentData().toInt();
     resourceSelector_->clear();
-    for (const ResourceView& resource : queries_.getResources())
+    for (const ResourceView& resource : resourceQueries_.getResources())
         resourceSelector_->addItem(QString::fromStdString(resource.name), resource.id);
     const int index = resourceSelector_->findData(selected);
     if (index >= 0) resourceSelector_->setCurrentIndex(index);
@@ -107,14 +110,14 @@ void ReportsPage::refreshResourcePrices() {
         return;
     }
     const int resourceId = resourceSelector_->currentData().toInt();
-    for (const SupplierResourcePriceView& price : queries_.compareResourcePricesBySupplier(resourceId)) {
+    for (const SupplierResourcePriceView& price : reports_.compareResourcePricesBySupplier(resourceId)) {
         QList<QStandardItem*> row;
         row << item(QString::fromStdString(price.supplierName));
         row << item(QString::number(price.totalQuantity, 'f', 3));
         row << item(money(price.weightedAveragePrice));
         pricesModel_->appendRow(row);
     }
-    const auto cheapest = queries_.findCheapestSupplierForResource(resourceId);
+    const auto cheapest = reports_.findCheapestSupplierForResource(resourceId);
     if (cheapest) {
         cheapestSupplier_->setText(QStringLiteral("Fornecedor mais barato: %1 — %2 por unidade")
             .arg(QString::fromStdString(cheapest->supplierName), money(cheapest->weightedAveragePrice)));
@@ -129,7 +132,7 @@ void ReportsPage::refreshResourcePrices() {
 void ReportsPage::refresh() {
     refreshResources();
     performanceModel_->removeRows(0, performanceModel_->rowCount());
-    for (const SupplierPerformanceView& report : queries_.getSupplierPerformanceReport()) {
+    for (const SupplierPerformanceView& report : reports_.getSupplierPerformanceReport()) {
         QList<QStandardItem*> row;
         row << item(QString::fromStdString(report.supplierName));
         row << item(QString::number(report.shipmentCount));
@@ -140,7 +143,7 @@ void ReportsPage::refresh() {
         performanceModel_->appendRow(row);
     }
     rankingModel_->removeRows(0, rankingModel_->rowCount());
-    for (const SupplierRankingView& supplier : queries_.rankSuppliersByPurchasedValue()) {
+    for (const SupplierRankingView& supplier : reports_.rankSuppliersByPurchasedValue()) {
         QList<QStandardItem*> row;
         row << item(QString::number(supplier.position));
         row << item(QString::fromStdString(supplier.supplierName));
@@ -149,7 +152,7 @@ void ReportsPage::refresh() {
         rankingModel_->appendRow(row);
     }
     acceptanceModel_->removeRows(0, acceptanceModel_->rowCount());
-    for (const SupplierAcceptanceRateView& supplier : queries_.getShipmentAcceptanceRates()) {
+    for (const SupplierAcceptanceRateView& supplier : reports_.getShipmentAcceptanceRates()) {
         QList<QStandardItem*> row;
         row << item(QString::fromStdString(supplier.supplierName));
         row << item(QString::number(supplier.registeredShipments));

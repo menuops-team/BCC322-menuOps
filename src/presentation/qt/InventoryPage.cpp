@@ -5,8 +5,10 @@
 
 #include "InventoryPage.h"
 
-#include "IResourceBatchQueries.h"
-#include "IResourceBatchService.h"
+#include "DateInput.h"
+#include "IBatchQueries.h"
+#include "IResourceQueries.h"
+#include "IStockMaintenance.h"
 
 #include <QComboBox>
 #include <QDate>
@@ -42,9 +44,10 @@ QString statusText(BatchStatus status) {
 /**
  * @brief Constructs InventoryPage and initializes the object.
  */
-InventoryPage::InventoryPage(IResourceBatchService& commands, IResourceBatchQueries& queries,
-                             QWidget* parent)
-    : QWidget(parent), commands_(commands), queries_(queries),
+InventoryPage::InventoryPage(IStockMaintenance& commands, IResourceQueries& resourceQueries,
+                             IBatchQueries& batchQueries, QWidget* parent)
+    : QWidget(parent), commands_(commands), resourceQueries_(resourceQueries),
+      batchQueries_(batchQueries),
       resourceSelector_(new QComboBox(this)), shelfLifeDays_(new QSpinBox(this)),
       model_(new QStandardItemModel(this)) {
     auto* layout = new QVBoxLayout(this);
@@ -109,7 +112,7 @@ InventoryPage::InventoryPage(IResourceBatchService& commands, IResourceBatchQuer
     connect(reevaluate, &QPushButton::clicked, this, [this]() {
         const QDate today = QDate::currentDate();
         try {
-            commands_.reevaluateBatchStatus(Date(today.day(), today.month(), today.year()));
+            commands_.reevaluateBatchStatus(DateInput{today.day(), today.month(), today.year()});
             refreshBatches();
         } catch (const std::exception& error) {
             QMessageBox::warning(this, QStringLiteral("Não foi possível reavaliar"),
@@ -127,7 +130,7 @@ InventoryPage::InventoryPage(IResourceBatchService& commands, IResourceBatchQuer
 void InventoryPage::refreshResources() {
     const int selected = resourceSelector_->currentData().toInt();
     resourceSelector_->clear();
-    for (const ResourceView& resource : queries_.getResources()) {
+    for (const ResourceView& resource : resourceQueries_.getResources()) {
         resourceSelector_->addItem(QString::fromStdString(resource.name), resource.id);
     }
     const int index = resourceSelector_->findData(selected);
@@ -140,7 +143,7 @@ void InventoryPage::refreshResources() {
 void InventoryPage::refreshBatches() {
     model_->removeRows(0, model_->rowCount());
     const std::vector<BatchView> batches = priorityOnly_
-        ? queries_.getPriorityBatches() : queries_.getBatches();
+        ? batchQueries_.getPriorityBatches() : batchQueries_.getBatches();
     for (const BatchView& batch : batches) {
         QList<QStandardItem*> row;
         row << new QStandardItem(QString::number(batch.id));

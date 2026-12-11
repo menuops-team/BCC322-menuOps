@@ -3,18 +3,13 @@
 
 #include "IResourceBatchQueries.h"
 
-class IInventoryRepository;
+class IInventoryReadModel;
 
-/** @brief Implements read queries over the configured application data sources. */
-#include "HandleBody.h"
-struct ResourceBatchQueryServiceBody;
-
-class ResourceBatchQueryService final : public IResourceBatchQueries, public Handle<ResourceBatchQueryServiceBody> {
+/** Implements read queries over the configured application data sources. */
+class ResourceBatchQueryService final : public IResourceBatchQueries {
 public:
-    /** @brief Creates query operations over a repository.
-     * @param repository Data source, which must outlive this service.
-     */
-    explicit ResourceBatchQueryService(const IInventoryRepository& repository);
+    /** The read model must outlive the service. */
+    explicit ResourceBatchQueryService(const IInventoryReadModel& readModel);
 
     /** @copydoc IResourceBatchQueries::getResources */
     std::vector<ResourceView> getResources() const override;
@@ -37,13 +32,13 @@ public:
     /** @copydoc IResourceBatchQueries::getShipmentAcceptanceRates */
     std::vector<SupplierAcceptanceRateView> getShipmentAcceptanceRates() const override;
 
-    /** @brief Copying query services is disabled because they retain a repository reference. */
+    /** @brief Copying query services is disabled because they retain a read-model reference. */
     ResourceBatchQueryService(const ResourceBatchQueryService&) = delete;
-    /** @brief Copy assignment is disabled because the service retains a repository reference. */
+    /** @brief Copy assignment is disabled because the service retains a read-model reference. */
     ResourceBatchQueryService& operator=(const ResourceBatchQueryService&) = delete;
-    /** @brief Destroys the query service. */
-    ~ResourceBatchQueryService() override;
 
+private:
+    const IInventoryReadModel& readModel_;
 };
 
 #endif

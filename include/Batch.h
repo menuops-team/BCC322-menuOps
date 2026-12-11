@@ -105,6 +105,9 @@ public:
      */
     bool isUsable() const override;
 
+    /** Returns the stock status for a reference date. */
+    BatchStatus statusAt(const Date& today) const;
+
     /**
      * @brief Sets the batch identifier.
      * @param id New batch identifier.

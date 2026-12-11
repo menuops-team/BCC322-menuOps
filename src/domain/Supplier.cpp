@@ -3,7 +3,9 @@
  * @brief Implements supplier data management and validation.
  */
 
-#include "../include/Supplier.h"
+#include "Supplier.h"
+
+#include <stdexcept>
 #include "bodies/SupplierBody.h"
 #include "bodies/CopyOnWrite.h"
 using namespace std;
@@ -134,4 +136,17 @@ void Supplier::setDeliveryTerms(const string& deliveryTerms) {
 void Supplier::setActive(bool active) {
     makeUnique(pImpl_);
     pImpl_->active = active;
+}
+
+Supplier Supplier::create(const std::string& name, const std::string& cnpj,
+                          const std::string& contact, const std::string& deliveryTerms) {
+    if (name.empty() || cnpj.empty()) throw std::runtime_error("Invalid supplier data.");
+    return Supplier(0, name, cnpj, contact, deliveryTerms);
+}
+
+std::unique_ptr<Supplier> Supplier::restore(int id, const std::string& name, const std::string& cnpj,
+    const std::string& contact, const std::string& deliveryTerms, bool active) {
+    auto supplier = std::unique_ptr<Supplier>(new Supplier(id, name, cnpj, contact, deliveryTerms));
+    supplier->setActive(active);
+    return supplier;
 }

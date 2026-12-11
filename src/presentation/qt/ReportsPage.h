@@ -8,18 +8,21 @@
 
 #include <QWidget>
 
-class IResourceBatchQueries;
+class IResourceQueries;
+class ISupplierReports;
 class QComboBox;
 class QLabel;
 class QStandardItemModel;
 
 class ReportsPage final : public QWidget {
 public:
-    explicit ReportsPage(IResourceBatchQueries& queries, QWidget* parent = nullptr);
+    ReportsPage(IResourceQueries& resourceQueries, ISupplierReports& reports,
+                QWidget* parent = nullptr);
     void refresh();
 
 private:
-    IResourceBatchQueries& queries_;
+    IResourceQueries& resourceQueries_;
+    ISupplierReports& reports_;
     QComboBox* resourceSelector_;
     QLabel* cheapestSupplier_;
     QStandardItemModel* performanceModel_;

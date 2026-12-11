@@ -8,23 +8,26 @@
 
 #include <QWidget>
 
-class IResourceBatchService;
-class IResourceBatchQueries;
+class IStockMaintenance;
+class IResourceQueries;
+class IBatchQueries;
 class QComboBox;
 class QStandardItemModel;
 class QSpinBox;
 
 class InventoryPage final : public QWidget {
 public:
-    InventoryPage(IResourceBatchService& commands, IResourceBatchQueries& queries,
+    InventoryPage(IStockMaintenance& commands, IResourceQueries& resourceQueries,
+                  IBatchQueries& batchQueries,
                   QWidget* parent = nullptr);
 
 public:
     void refresh();
 
 private:
-    IResourceBatchService& commands_;
-    IResourceBatchQueries& queries_;
+    IStockMaintenance& commands_;
+    IResourceQueries& resourceQueries_;
+    IBatchQueries& batchQueries_;
     QComboBox* resourceSelector_;
     QSpinBox* shelfLifeDays_;
     QStandardItemModel* model_;

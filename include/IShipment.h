@@ -1,8 +1,7 @@
 #ifndef ISHIPMENT_H
 #define ISHIPMENT_H
 
-#include <vector>
-#include "ShipmentInspection.h"
+#include <map>
 
 /**
  * @file IShipment.h
@@ -24,15 +23,8 @@ public:
      */
     virtual bool canBeAccepted() const = 0;
 
-    /**
-     * @brief Compares measured quantities with the shipment declaration.
-     * @param quantities Measurements identified by resource, in any order.
-     * @return true if the measurements match; otherwise false.
-     */
-    virtual bool matchesMeasuredQuantities(const std::vector<ShipmentMeasurement>& quantities) const = 0;
-
-    /** @brief Marks the shipment as accepted after a successful inspection. */
-    virtual void accept() = 0;
+    /** Accepts a pending shipment when every measured quantity matches its declaration. */
+    virtual bool accept(const std::map<int, double>& measured) = 0;
 };
 
 #endif

@@ -24,7 +24,8 @@ int main(int argc, char* argv[]) {
         SqliteInventoryRepository repository(databasePath.toStdString());
         ResourceBatchService commands(repository);
         ResourceBatchQueryService queries(repository);
-        MainWindow window(commands, queries);
+        MainWindow window(commands, commands, commands, commands,
+                          queries, queries, queries, queries, queries);
         window.show();
 
         return app.exec();

@@ -1,3 +1,8 @@
+/**
+ * @file SqliteSchema.h.in
+ * @brief Implements the SqliteSchema.h persistence adapter.
+ */
+
 #ifndef MENUOPS_SQLITE_SCHEMA_H
 #define MENUOPS_SQLITE_SCHEMA_H
 

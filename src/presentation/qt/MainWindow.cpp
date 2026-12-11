@@ -1,3 +1,8 @@
+/**
+ * @file MainWindow.cpp
+ * @brief Implements the Qt presentation component for MainWindow.
+ */
+
 #include "MainWindow.h"
 
 #include "IResourceBatchQueries.h"
@@ -22,6 +27,9 @@
 #include <QWidget>
 #include <exception>
 
+/**
+ * @brief Constructs MainWindow and initializes the object.
+ */
 MainWindow::MainWindow(IResourceBatchService& commands, IResourceBatchQueries& queries,
                        QWidget* parent)
     : QMainWindow(parent), commands_(commands), queries_(queries),
@@ -63,6 +71,9 @@ MainWindow::MainWindow(IResourceBatchService& commands, IResourceBatchQueries& q
     navigation_->setCurrentRow(0);
 }
 
+/**
+ * @brief Adds a placeholder page with the supplied title and description.
+ */
 void MainWindow::addPlaceholderPage(const QString& title, const QString& description) {
     auto* page = new QWidget(pages_);
     auto* layout = new QVBoxLayout(page);
@@ -79,6 +90,9 @@ void MainWindow::addPlaceholderPage(const QString& title, const QString& descrip
     pages_->addWidget(page);
 }
 
+/**
+ * @brief Builds the resource registration page and connects its actions.
+ */
 void MainWindow::addResourcesPage() {
     auto* page = new QWidget(pages_);
     auto* layout = new QVBoxLayout(page);
@@ -121,6 +135,9 @@ void MainWindow::addResourcesPage() {
     refreshResources();
 }
 
+/**
+ * @brief Reloads the resource list shown by the page.
+ */
 void MainWindow::refreshResources() {
     resourcesModel_->removeRows(0, resourcesModel_->rowCount());
     const std::vector<ResourceView> resources = queries_.getResources();

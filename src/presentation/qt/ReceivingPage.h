@@ -1,3 +1,8 @@
+/**
+ * @file ReceivingPage.h
+ * @brief Implements the Qt presentation component for Receiving.
+ */
+
 #ifndef MENUOPS_RECEIVING_PAGE_H
 #define MENUOPS_RECEIVING_PAGE_H
 

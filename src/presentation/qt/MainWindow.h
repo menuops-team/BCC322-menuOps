@@ -1,3 +1,8 @@
+/**
+ * @file MainWindow.h
+ * @brief Implements the Qt presentation component for MainWindow.
+ */
+
 #ifndef MENUOPS_MAINWINDOW_H
 #define MENUOPS_MAINWINDOW_H
 
@@ -10,7 +15,7 @@ class QListWidget;
 class QStackedWidget;
 class QStandardItemModel;
 
-/** Qt desktop adapter. It depends on application ports, not domain storage. */
+/** @brief Adaptador Qt da interface desktop, ligado às portas da aplicação. */
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 

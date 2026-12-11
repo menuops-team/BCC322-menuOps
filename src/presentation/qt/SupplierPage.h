@@ -1,3 +1,8 @@
+/**
+ * @file SupplierPage.h
+ * @brief Implements the Qt presentation component for Supplier.
+ */
+
 #ifndef MENUOPS_SUPPLIER_PAGE_H
 #define MENUOPS_SUPPLIER_PAGE_H
 

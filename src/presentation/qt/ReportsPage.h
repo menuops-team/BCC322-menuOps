@@ -1,3 +1,8 @@
+/**
+ * @file ReportsPage.h
+ * @brief Implements the Qt presentation component for Reports.
+ */
+
 #ifndef MENUOPS_REPORTS_PAGE_H
 #define MENUOPS_REPORTS_PAGE_H
 

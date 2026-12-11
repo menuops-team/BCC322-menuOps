@@ -1,3 +1,8 @@
+/**
+ * @file ReportsPage.cpp
+ * @brief Implements the Qt presentation component for Reports.
+ */
+
 #include "ReportsPage.h"
 
 #include "IResourceBatchQueries.h"
@@ -30,6 +35,9 @@ QString percent(double fraction) { return QStringLiteral("%1%").arg(fraction * 1
 QString money(double value) { return QStringLiteral("R$ %1").arg(value, 0, 'f', 2); }
 }
 
+/**
+ * @brief Constructs ReportsPage and initializes the object.
+ */
 ReportsPage::ReportsPage(IResourceBatchQueries& queries, QWidget* parent)
     : QWidget(parent), queries_(queries), resourceSelector_(new QComboBox(this)),
       cheapestSupplier_(new QLabel(this)), performanceModel_(new QStandardItemModel(this)),
@@ -77,6 +85,9 @@ ReportsPage::ReportsPage(IResourceBatchQueries& queries, QWidget* parent)
     refresh();
 }
 
+/**
+ * @brief Reloads the resource list shown by the page.
+ */
 void ReportsPage::refreshResources() {
     const int selected = resourceSelector_->currentData().toInt();
     resourceSelector_->clear();
@@ -86,6 +97,9 @@ void ReportsPage::refreshResources() {
     if (index >= 0) resourceSelector_->setCurrentIndex(index);
 }
 
+/**
+ * @brief Reloads the supplier price comparison for the selected resource.
+ */
 void ReportsPage::refreshResourcePrices() {
     pricesModel_->removeRows(0, pricesModel_->rowCount());
     if (resourceSelector_->currentIndex() < 0) {
@@ -109,6 +123,9 @@ void ReportsPage::refreshResourcePrices() {
     }
 }
 
+/**
+ * @brief Reloads the data displayed by the page.
+ */
 void ReportsPage::refresh() {
     refreshResources();
     performanceModel_->removeRows(0, performanceModel_->rowCount());

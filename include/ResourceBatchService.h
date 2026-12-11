@@ -37,7 +37,9 @@ public:
      */
     explicit ResourceBatchService(IInventoryRepository& repository);
 
+    /** @brief Copying is disabled because the service retains a repository reference. */
     ResourceBatchService(const ResourceBatchService&) = delete;
+    /** @brief Copy assignment is disabled because the service retains a repository reference. */
     ResourceBatchService& operator=(const ResourceBatchService&) = delete;
 
     /**
@@ -73,7 +75,10 @@ public:
      * @throws std::runtime_error If the supplier is invalid or the date is invalid.
      */
     int createShipment(int supplierId, const Date& receiptDate) override;
-    /** Creates a shipment with declared items and assigns its identifier. */
+    /** Creates a shipment draft with declared resource quantities and unit prices.
+     * @param draft Supplier, receipt date, declared quantities, and optional unit prices.
+     * @return Identifier assigned to the shipment.
+     */
     int createShipment(const ShipmentDraft& draft) override;
 
     /**
@@ -102,7 +107,10 @@ public:
      * @param today Reference date used for stock status assessment.
      */
     void reevaluateBatchStatus(const Date& today) override;
-    /** Sets the shelf life in days for a registered resource. */
+    /** Sets the number of days a resource remains valid after receipt.
+     * @param resourceId Identifier of a registered resource.
+     * @param days Shelf life in days.
+     */
     void setShelfLife(int resourceId, int days) override;
 
     /**

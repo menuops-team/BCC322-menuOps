@@ -22,6 +22,7 @@ class Inventory : public Handle<InventoryBody> {
 private:
 
 public:
+    /** @brief Constructs an empty inventory. */
     Inventory();
 
     /**

@@ -4,7 +4,7 @@
 #include <optional>
 
 #include "BatchDraft.h"
-#include "OpenBatchesResult.h"
+#include "OpenBatchesStatus.h"
 
 class Shipment;
 

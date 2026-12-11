@@ -6,6 +6,7 @@
 #include "ResourceBatchService.h"
 
 #include "IInventoryRepository.h"
+#include "BatchOpeningPolicy.h"
 
 #include <map>
 #include <stdexcept>
@@ -66,9 +67,9 @@ bool ResourceBatchService::acceptShipment(const ShipmentInspection& inspection) 
 OpenBatchesResult ResourceBatchService::openBatches(int shipmentId) {
     const auto shipment = repository_.findShipment(shipmentId);
     if (!shipment) return {OpenBatchesStatus::ShipmentNotFound, {}};
-    if (!shipment->isAccepted()) return {OpenBatchesStatus::ShipmentNotAccepted, {}};
-    if (repository_.hasBatchesForShipment(shipmentId)) return {OpenBatchesStatus::AlreadyOpened, {}};
-    if (shipment->getResources().empty()) return {OpenBatchesStatus::EmptyShipment, {}};
+    const auto blocker = BatchOpeningPolicy::blocker(
+        *shipment, repository_.hasBatchesForShipment(shipmentId));
+    if (blocker) return {*blocker, {}};
 
     std::map<int, int> shelfLives;
     for (const auto& item : shipment->getResources()) {

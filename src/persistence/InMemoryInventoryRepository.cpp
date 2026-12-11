@@ -5,7 +5,7 @@
 
 #include "InMemoryInventoryRepository.h"
 
-#include "BatchDraftValidation.h"
+#include "BatchOpeningPolicy.h"
 #include "BurgerFactory.h"
 #include "BurgerStore.h"
 #include "Resource.h"
@@ -192,13 +192,12 @@ OpenBatchesResult InMemoryInventoryRepository::insertBatchesForShipment(
     int shipmentId, const std::vector<BatchDraft>& drafts) {
     const Shipment* shipment = store_.searchShipment(shipmentId);
     if (!shipment) return {OpenBatchesStatus::ShipmentNotFound, {}};
-    if (!shipment->isAccepted()) return {OpenBatchesStatus::ShipmentNotAccepted, {}};
-    if (hasBatchesForShipment(shipmentId)) return {OpenBatchesStatus::AlreadyOpened, {}};
-    if (shipment->getResources().empty()) return {OpenBatchesStatus::EmptyShipment, {}};
-    validateBatchDrafts(*shipment, drafts);
+    const auto blocker = BatchOpeningPolicy::blocker(*shipment, hasBatchesForShipment(shipmentId));
+    if (blocker) return {*blocker, {}};
+    shipment->validateDrafts(drafts);
     for (const BatchDraft& draft : drafts) {
         const auto shelfLife = findShelfLife(draft.resourceId);
-        if (!shelfLife || *shelfLife != draft.shelfLifeDays || *shelfLife <= 0) {
+        if (!BatchOpeningPolicy::shelfLifeUnchanged(draft, shelfLife)) {
             return {OpenBatchesStatus::ShelfLifeChanged, {}};
         }
     }

@@ -11,7 +11,7 @@
 #include <sstream>
 #include <stdexcept>
 
-#include "BatchDraftValidation.h"
+#include "BatchOpeningPolicy.h"
 #include "SqliteSchema.h"
 #include "bodies/SqliteInventoryRepositoryBody.h"
 
@@ -450,13 +450,13 @@ OpenBatchesResult SqliteInventoryRepository::insertBatchesForShipment(
     WriteTransaction transaction(database);
     const auto shipment = readShipment(database, shipmentId);
     if (!shipment) return {OpenBatchesStatus::ShipmentNotFound, {}};
-    if (!shipment->isAccepted()) return {OpenBatchesStatus::ShipmentNotAccepted, {}};
-    if (shipmentHasBatches(database, shipmentId)) return {OpenBatchesStatus::AlreadyOpened, {}};
-    if (shipment->getResources().empty()) return {OpenBatchesStatus::EmptyShipment, {}};
-    validateBatchDrafts(*shipment, drafts);
+    const auto blocker = BatchOpeningPolicy::blocker(
+        *shipment, shipmentHasBatches(database, shipmentId));
+    if (blocker) return {*blocker, {}};
+    shipment->validateDrafts(drafts);
     for (const BatchDraft& draft : drafts) {
         const auto shelfLife = readShelfLife(database, draft.resourceId);
-        if (!shelfLife || *shelfLife != draft.shelfLifeDays || *shelfLife <= 0) {
+        if (!BatchOpeningPolicy::shelfLifeUnchanged(draft, shelfLife)) {
             return {OpenBatchesStatus::ShelfLifeChanged, {}};
         }
     }

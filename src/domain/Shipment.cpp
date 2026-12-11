@@ -6,6 +6,7 @@
 #include "Shipment.h"
 
 #include <cmath>
+#include <set>
 #include <stdexcept>
 #include "bodies/ShipmentBody.h"
 #include "bodies/CopyOnWrite.h"
@@ -208,4 +209,30 @@ std::vector<BatchDraft> Shipment::draftBatches(const std::map<int, int>& shelfLi
                           receiptDate.addDays(days), BatchStatus::AVAILABLE, days});
     }
     return drafts;
+}
+
+void Shipment::validateDrafts(const std::vector<BatchDraft>& drafts) const {
+    const auto& items = getResources();
+    if (items.size() != drafts.size()) {
+        throw std::invalid_argument("Expected one batch per item in an accepted shipment.");
+    }
+
+    const Date receiptDate = getReceiptDate();
+    std::set<int> seen;
+    for (const BatchDraft& draft : drafts) {
+        if (draft.shipmentId != getId()) {
+            throw std::invalid_argument("Batch shipment does not match.");
+        }
+        const auto item = items.find(draft.resourceId);
+        if (item == items.end() || !seen.insert(draft.resourceId).second) {
+            throw std::invalid_argument("Expected one batch per item in an accepted shipment.");
+        }
+        if (draft.quantity != item->second ||
+            draft.purchasePrice != getUnitPurchasePrice(draft.resourceId)) {
+            throw std::invalid_argument("Batch does not match the declared shipment item.");
+        }
+        if (receiptDate.daysBetween(draft.expirationDate) != draft.shelfLifeDays) {
+            throw std::invalid_argument("Batch expiration does not match the shipment receipt date and shelf life.");
+        }
+    }
 }

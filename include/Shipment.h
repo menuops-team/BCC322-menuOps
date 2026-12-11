@@ -132,6 +132,9 @@ public:
 
     /** Prepares one draft per item using the configured shelf life for each resource. */
     std::vector<BatchDraft> draftBatches(const std::map<int, int>& shelfLives) const;
+
+    /** Validates that drafts exactly represent this shipment's declared items. */
+    void validateDrafts(const std::vector<BatchDraft>& drafts) const;
 };
 
 #endif

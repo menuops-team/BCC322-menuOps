@@ -448,11 +448,10 @@ OpenBatchesResult SqliteInventoryRepository::insertBatchesForShipment(
     const std::lock_guard<std::mutex> lock(pImpl_->mutex_);
     sqlite3* database = pImpl_->database_.get();
     WriteTransaction transaction(database);
-    if (shipmentHasBatches(database, shipmentId)) return {OpenBatchesStatus::AlreadyOpened, {}};
-
     const auto shipment = readShipment(database, shipmentId);
     if (!shipment) return {OpenBatchesStatus::ShipmentNotFound, {}};
     if (!shipment->isAccepted()) return {OpenBatchesStatus::ShipmentNotAccepted, {}};
+    if (shipmentHasBatches(database, shipmentId)) return {OpenBatchesStatus::AlreadyOpened, {}};
     if (shipment->getResources().empty()) return {OpenBatchesStatus::EmptyShipment, {}};
     validateBatchDrafts(*shipment, drafts);
     for (const BatchDraft& draft : drafts) {

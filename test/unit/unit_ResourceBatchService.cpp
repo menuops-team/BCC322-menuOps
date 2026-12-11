@@ -296,6 +296,21 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_openBatches() {
     const int emptyId = fixture.repository.insertShipment(*acceptedEmpty);
     const OpenBatchesResult empty = fixture.commands.openBatches(emptyId);
     assert(empty.status == OpenBatchesStatus::EmptyShipment && empty.batchIds.empty());
+
+    // A pending shipment with a legacy/previously persisted batch reports the
+    // invalid shipment state before the duplicate-open state.
+    Fixture conflicting;
+    const int conflictSupplier = addSupplier(conflicting);
+    const int conflictResource = addResource(conflicting, "Leite");
+    ShipmentDraft pendingDraft(conflictSupplier, inputDate(10, 11, 2026));
+    pendingDraft.resources.emplace(conflictResource, 1.0);
+    const int conflictId = conflicting.commands.createShipment(pendingDraft);
+    conflicting.store.getInventory().addBatch(Batch(99, conflictResource, conflictId,
+        1.0, 0.0, date(20, 11, 2026), BatchStatus::AVAILABLE));
+    assert(conflicting.commands.openBatches(conflictId).status ==
+        OpenBatchesStatus::ShipmentNotAccepted);
+    assert(conflicting.repository.insertBatchesForShipment(conflictId, {}).status ==
+        OpenBatchesStatus::ShipmentNotAccepted);
 }
 
 void UnitResourceBatchServiceTests::unit_ResourceBatchService_priorityAfterReevaluation() {

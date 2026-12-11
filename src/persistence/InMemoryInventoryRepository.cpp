@@ -190,11 +190,10 @@ bool InMemoryInventoryRepository::hasBatchesForShipment(int shipmentId) const {
 
 OpenBatchesResult InMemoryInventoryRepository::insertBatchesForShipment(
     int shipmentId, const std::vector<BatchDraft>& drafts) {
-    if (hasBatchesForShipment(shipmentId)) return {OpenBatchesStatus::AlreadyOpened, {}};
-
     const Shipment* shipment = store_.searchShipment(shipmentId);
     if (!shipment) return {OpenBatchesStatus::ShipmentNotFound, {}};
     if (!shipment->isAccepted()) return {OpenBatchesStatus::ShipmentNotAccepted, {}};
+    if (hasBatchesForShipment(shipmentId)) return {OpenBatchesStatus::AlreadyOpened, {}};
     if (shipment->getResources().empty()) return {OpenBatchesStatus::EmptyShipment, {}};
     validateBatchDrafts(*shipment, drafts);
     for (const BatchDraft& draft : drafts) {

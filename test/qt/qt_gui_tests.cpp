@@ -1,3 +1,8 @@
+/**
+ * @file qt_gui_tests.cpp
+ * @brief GUI interaction tests for the main application window.
+ */
+
 #include "BurgerStore.h"
 #include "InMemoryInventoryRepository.h"
 #include "MainWindow.h"
@@ -16,6 +21,7 @@ class QtGuiInteractionTests final : public QObject {
     Q_OBJECT
 
 private slots:
+    /** @brief Registers a resource through the main window and checks the displayed result. */
     void registerResourceThroughMainWindow() {
         BurgerStore burger;
         InMemoryInventoryRepository repository(burger);

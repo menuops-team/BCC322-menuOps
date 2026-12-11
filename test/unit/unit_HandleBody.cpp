@@ -1,4 +1,7 @@
-// Baseado no main.cpp e no SistemaImpl.h do professor, usando o template Handle/Body.
+/**
+ * @file unit_HandleBody.cpp
+ * @brief Implements tests for the Handle/Body ownership pattern.
+ */
 #include "unit_HandleBody.h"
 
 #include <cassert>

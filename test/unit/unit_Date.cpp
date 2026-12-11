@@ -6,6 +6,7 @@
 #include "unit_Date.h"
 
 #include <cassert>
+#include <stdexcept>
 
 #include "Date.h"
 #include "bodies/DateBody.h"
@@ -16,7 +17,6 @@
 #include "bodies/ShelfLifeTableBody.h"
 #include "bodies/InventoryBody.h"
 #include "bodies/BurgerStoreBody.h"
-#include "bodies/ResourceBatchServiceBody.h"
 
 
 void UnitDateTests::unit_Date_constructor() {
@@ -128,6 +128,35 @@ void UnitDateTests::unit_Date_operatorGreaterThan() {
     assert(!(earlier > earlier));
 }
 
+void UnitDateTests::unit_Date_dayArithmetic() {
+    const Date januaryEnd(31, 1, 2026);
+    const Date leapDay(29, 2, 2024);
+    assert(januaryEnd.addDays(1) == Date(1, 2, 2026));
+    assert(Date(31, 12, 2026).addDays(1) == Date(1, 1, 2027));
+    assert(Date(28, 2, 2024).addDays(1) == leapDay);
+    assert(Date(1, 3, 2024).addDays(-1) == leapDay);
+
+    assert(januaryEnd.daysBetween(Date(2, 2, 2026)) == 2);
+    assert(Date(2, 2, 2026).daysBetween(januaryEnd) == -2);
+    assert(leapDay.daysBetween(Date(1, 3, 2024)) == 1);
+
+    bool invalidAddRejected = false;
+    try {
+        Date(31, 2, 2026).addDays(1);
+    } catch (const std::invalid_argument&) {
+        invalidAddRejected = true;
+    }
+    assert(invalidAddRejected);
+
+    bool invalidDifferenceRejected = false;
+    try {
+        januaryEnd.daysBetween(Date(31, 2, 2026));
+    } catch (const std::invalid_argument&) {
+        invalidDifferenceRejected = true;
+    }
+    assert(invalidDifferenceRejected);
+}
+
 void run_unit_test_Date() {
     UnitDateTests::unit_Date_constructor();
     UnitDateTests::unit_Date_copyConstructor();
@@ -143,4 +172,5 @@ void run_unit_test_Date() {
     UnitDateTests::unit_Date_operatorLessThan();
     UnitDateTests::unit_Date_operatorEqual();
     UnitDateTests::unit_Date_operatorGreaterThan();
+    UnitDateTests::unit_Date_dayArithmetic();
 }

@@ -1,6 +1,6 @@
 /**
  * @file MainWindow.h
- * @brief Implements the Qt presentation component for MainWindow.
+ * @brief Declares the Qt desktop window.
  */
 
 #ifndef MENUOPS_MAINWINDOW_H
@@ -8,31 +8,38 @@
 
 #include <QMainWindow>
 #include <QString>
+#include <functional>
 
-class IResourceBatchService;
-class IResourceBatchQueries;
+class IResourceCatalog;
+class ISupplierRegistry;
+class IReceiving;
+class IStockMaintenance;
+class IResourceQueries;
+class ISupplierQueries;
+class IShipmentQueries;
+class IBatchQueries;
+class ISupplierReports;
 class QListWidget;
 class QStackedWidget;
-class QStandardItemModel;
 
-/** @brief Adaptador Qt da interface desktop, ligado às portas da aplicação. */
+/** Qt desktop adapter. Each page receives only the application ports it needs. */
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 
 public:
-    MainWindow(IResourceBatchService& commands, IResourceBatchQueries& queries,
+    MainWindow(IResourceCatalog& catalog, ISupplierRegistry& suppliers,
+               IReceiving& receiving, IStockMaintenance& stock,
+               IResourceQueries& resourceQueries, ISupplierQueries& supplierQueries,
+               IShipmentQueries& shipmentQueries, IBatchQueries& batchQueries,
+               ISupplierReports& reports,
                QWidget* parent = nullptr);
 
 private:
-    IResourceBatchService& commands_;
-    IResourceBatchQueries& queries_;
     QListWidget* navigation_;
     QStackedWidget* pages_;
-    QStandardItemModel* resourcesModel_;
 
-    void addPlaceholderPage(const QString& title, const QString& description);
-    void addResourcesPage();
-    void refreshResources();
+    void addPage(const QString& title, QWidget* page, std::function<void()> refresh = {});
+    QWidget* createPlaceholderPage(const QString& title, const QString& description);
 };
 
 #endif

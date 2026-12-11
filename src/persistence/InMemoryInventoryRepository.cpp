@@ -5,6 +5,7 @@
 
 #include "InMemoryInventoryRepository.h"
 
+#include "BatchDraftValidation.h"
 #include "BurgerFactory.h"
 #include "BurgerStore.h"
 #include "Resource.h"
@@ -14,7 +15,6 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <set>
 #include <stdexcept>
 #include <unordered_map>
 
@@ -57,27 +57,22 @@ ShipmentView viewOf(const Shipment& shipment) {
  */
 InMemoryInventoryRepository::InMemoryInventoryRepository(BurgerStore& store) : store_(store) {}
 
-/**
- * @copydoc InMemoryInventoryRepository::insertResource
- */
-int InMemoryInventoryRepository::insertResource(const std::string& name) {
+int InMemoryInventoryRepository::insertResource(const Resource& resource) {
+    const auto name = resource.getName();
     const auto& resources = store_.getResources();
-    for (const Resource* resource : resources) {
-        if (resource->getName() == name) throw std::runtime_error("Resource already exists.");
+    for (const Resource* existing : resources) {
+        if (existing->hasName(name)) throw std::runtime_error("Resource already exists.");
     }
     const int id = nextId(resources);
-    std::unique_ptr<Resource> resource(BurgerFactory::createResource(id, name));
-    store_.addResource(resource.get());
-    resource.release();
+    auto saved = Resource::restore(id, name);
+    store_.addResource(saved.get());
+    saved.release();
     return id;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::findResource
- */
-std::optional<ResourceView> InMemoryInventoryRepository::findResource(int resourceId) const {
+std::unique_ptr<Resource> InMemoryInventoryRepository::findResource(int resourceId) const {
     const Resource* resource = store_.searchResource(resourceId);
-    return resource ? std::optional<ResourceView>(viewOf(*resource)) : std::nullopt;
+    return resource ? std::unique_ptr<Resource>(BurgerFactory::copyResource(*resource)) : nullptr;
 }
 
 /**
@@ -109,29 +104,23 @@ std::optional<int> InMemoryInventoryRepository::findShelfLife(int resourceId) co
     return table.getShelfLife(resourceId);
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::insertSupplier
- */
-int InMemoryInventoryRepository::insertSupplier(const std::string& name, const std::string& cnpj,
-                                                const std::string& contact,
-                                                const std::string& deliveryTerms) {
+int InMemoryInventoryRepository::insertSupplier(const Supplier& supplier) {
+    const auto cnpj = supplier.getCnpj();
     const auto& suppliers = store_.getSuppliers();
-    for (const Supplier* supplier : suppliers) {
-        if (supplier->getCnpj() == cnpj) throw std::runtime_error("Supplier already exists.");
+    for (const Supplier* existing : suppliers) {
+        if (existing->getCnpj() == cnpj) throw std::runtime_error("Supplier already exists.");
     }
     const int id = nextId(suppliers);
-    std::unique_ptr<Supplier> supplier(BurgerFactory::createSupplier(id, name, cnpj, contact, deliveryTerms));
-    store_.addSupplier(supplier.get());
-    supplier.release();
+    auto saved = Supplier::restore(id, supplier.getName(), cnpj, supplier.getContact(),
+                                   supplier.getDeliveryTerms(), supplier.isActive());
+    store_.addSupplier(saved.get());
+    saved.release();
     return id;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::findSupplier
- */
-std::optional<SupplierView> InMemoryInventoryRepository::findSupplier(int supplierId) const {
+std::unique_ptr<Supplier> InMemoryInventoryRepository::findSupplier(int supplierId) const {
     const Supplier* supplier = store_.searchSupplier(supplierId);
-    return supplier ? std::optional<SupplierView>(viewOf(*supplier)) : std::nullopt;
+    return supplier ? std::unique_ptr<Supplier>(BurgerFactory::copySupplier(*supplier)) : nullptr;
 }
 
 /**
@@ -178,13 +167,14 @@ std::vector<ShipmentView> InMemoryInventoryRepository::getShipments() const {
     return result;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::saveShipmentAcceptance
- */
-bool InMemoryInventoryRepository::saveShipmentAcceptance(int shipmentId) {
-    Shipment* shipment = store_.searchShipment(shipmentId);
-    if (shipment == nullptr || !shipment->canBeAccepted()) return false;
-    shipment->accept();
+bool InMemoryInventoryRepository::saveShipmentAcceptance(const Shipment& shipment) {
+    Shipment* current = store_.searchShipment(shipment.getId());
+    if (!current || !shipment.isAccepted() || current->isAccepted() ||
+        current->getResources().empty() || current->getResources() != shipment.getResources()) {
+        return false;
+    }
+    *current = *Shipment::restore(current->getId(), current->getSupplierId(), current->getReceiptDate(),
+                                  true, current->getResources(), current->getUnitPurchasePrices());
     return true;
 }
 
@@ -198,52 +188,55 @@ bool InMemoryInventoryRepository::hasBatchesForShipment(int shipmentId) const {
     });
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::insertBatchesForShipment
- * @details Validates one batch per declared shipment item, stages the updated
- * collection, and swaps it into the store only after every batch is prepared.
- */
-std::vector<int> InMemoryInventoryRepository::insertBatchesForShipment(
-    int shipmentId, const std::vector<Batch>& batches) {
-    if (batches.empty() || hasBatchesForShipment(shipmentId)) return {};
+OpenBatchesResult InMemoryInventoryRepository::insertBatchesForShipment(
+    int shipmentId, const std::vector<BatchDraft>& drafts) {
+    if (hasBatchesForShipment(shipmentId)) return {OpenBatchesStatus::AlreadyOpened, {}};
 
     const Shipment* shipment = store_.searchShipment(shipmentId);
-    if (shipment == nullptr || !shipment->isAccepted() || shipment->getResources().size() != batches.size()) {
-        throw std::invalid_argument("Expected one batch per item in an accepted shipment.");
-    }
-
-    std::set<int> resources;
-    for (const Batch& batch : batches) {
-        if (batch.getShipmentId() != shipmentId) throw std::invalid_argument("Batch shipment does not match.");
-        if (shipment->getResources().count(batch.getResourceId()) == 0 ||
-            !resources.insert(batch.getResourceId()).second) {
-            throw std::invalid_argument("Expected one batch per item in an accepted shipment.");
+    if (!shipment) return {OpenBatchesStatus::ShipmentNotFound, {}};
+    if (!shipment->isAccepted()) return {OpenBatchesStatus::ShipmentNotAccepted, {}};
+    if (shipment->getResources().empty()) return {OpenBatchesStatus::EmptyShipment, {}};
+    validateBatchDrafts(*shipment, drafts);
+    for (const BatchDraft& draft : drafts) {
+        const auto shelfLife = findShelfLife(draft.resourceId);
+        if (!shelfLife || *shelfLife != draft.shelfLifeDays || *shelfLife <= 0) {
+            return {OpenBatchesStatus::ShelfLifeChanged, {}};
         }
     }
 
     auto saved = store_.getInventory().getBatches();
     int largest = 0;
     for (const Batch& batch : saved) largest = std::max(largest, batch.getId());
-    if (batches.size() > static_cast<std::size_t>(std::numeric_limits<int>::max() - largest)) {
+    if (drafts.size() > static_cast<std::size_t>(std::numeric_limits<int>::max() - largest)) {
         throw std::runtime_error("No identifiers available.");
     }
-    std::vector<int> ids;
-    ids.reserve(batches.size());
-    for (const Batch& batch : batches) {
-        Batch copy(batch);
-        copy.setId(++largest);
-        saved.push_back(copy);
-        ids.push_back(largest);
+    OpenBatchesResult result{OpenBatchesStatus::Opened, {}};
+    result.batchIds.reserve(drafts.size());
+    for (const BatchDraft& draft : drafts) {
+        saved.emplace_back(++largest, draft.resourceId, draft.shipmentId, draft.quantity,
+                           draft.purchasePrice, draft.expirationDate, draft.status);
+        result.batchIds.push_back(largest);
     }
     store_.getInventory().getBatches().swap(saved);
-    return ids;
+    return result;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::getBatches
- */
-std::vector<Batch> InMemoryInventoryRepository::getBatches() const {
-    return store_.getInventory().getBatches();
+std::vector<BatchView> InMemoryInventoryRepository::getBatches() const {
+    const BurgerStore& store = store_;
+    const auto& batches = store.getInventory().getBatches();
+    std::vector<BatchView> result;
+    result.reserve(batches.size());
+    for (const Batch& batch : batches) {
+        result.push_back({batch.getId(), batch.getResourceId(), batch.getShipmentId(),
+                          batch.getQuantity(), batch.getPurchasePrice(),
+                          batch.getExpirationDate(), batch.getStatus()});
+    }
+    return result;
+}
+
+std::vector<Batch> InMemoryInventoryRepository::getBatchEntities() const {
+    const BurgerStore& store = store_;
+    return store.getInventory().getBatches();
 }
 
 /**

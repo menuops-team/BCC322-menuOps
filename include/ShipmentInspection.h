@@ -6,18 +6,12 @@
  * @brief Declares the measured quantities supplied when inspecting a shipment.
  */
 
-#include <vector>
-
-/** @brief One measured quantity recorded during shipment inspection. */
-struct ShipmentMeasurement {
-    int resourceId; ///< Identifier of the measured resource.
-    double quantity; ///< Measured quantity, in the resource's inventory unit.
-};
+#include <map>
 
 /** @brief Input used to validate and accept a shipment after inspection. */
 struct ShipmentInspection {
     int shipmentId; ///< Identifier of the shipment being inspected.
-    std::vector<ShipmentMeasurement> measurements; ///< Measured quantities; order does not determine matching.
+    std::map<int, double> measurements; ///< Measured quantities keyed by resource identifier.
 };
 
 #endif

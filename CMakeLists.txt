@@ -44,6 +44,8 @@ if(MENUOPS_BUILD_DESKTOP)
     add_library(GUI SHARED
         src/presentation/qt/MainWindow.cpp
         src/presentation/qt/MainWindow.h
+        src/presentation/qt/ResourcesPage.cpp
+        src/presentation/qt/ResourcesPage.h
         src/presentation/qt/SupplierPage.cpp
         src/presentation/qt/SupplierPage.h
         src/presentation/qt/ReceivingPage.cpp

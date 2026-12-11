@@ -4,6 +4,9 @@
  */
 
 #include "BurgerFactory.h"
+#include "BatchDraft.h"
+#include "DateInput.h"
+#include "OpenBatchesResult.h"
 #include "ResourceBatchQueryService.h"
 #include "ResourceBatchService.h"
 #include "Shipment.h"
@@ -48,6 +51,11 @@ void require(bool condition, const char* message) {
     }
 }
 
+/** @brief Converts a domain date to the application input value. */
+DateInput inputDate(const Date& date) {
+    return {date.getDay(), date.getMonth(), date.getYear()};
+}
+
 /** @brief Verifies that an action throws an exception with the expected message. */
 template <typename Action>
 void requireError(Action action, const char* expectedMessage) {
@@ -89,7 +97,7 @@ void testResourcePersistence(const std::string& databasePath) {
     ResourceBatchQueryService queries(resources);
 
     const auto resource = resources.findResource(resourceId);
-    require(resource && resource->name == "Blend d'Angus", "Resource was lost after reopening.");
+    require(resource && resource->getName() == "Blend d'Angus", "Resource was lost after reopening.");
     require(resources.findShelfLife(resourceId) == 7, "Shelf life was lost after reopening.");
 
     const auto listed = queries.getResources();
@@ -103,11 +111,13 @@ void testResourcePersistence(const std::string& databasePath) {
     require(commands.createResource("Pão") > resourceId, "A new resource should get a different ID.");
 
     const int supplierId = commands.createSupplier("Frigorífico", "123", "Contato", "Semanal");
-    ShipmentDraft draft(supplierId, Date(28, 10, 2026));
+    ShipmentDraft draft(supplierId, DateInput{28, 10, 2026});
     draft.resources.emplace(resourceId, 20.0);
     const int shipmentId = commands.createShipment(draft);
     require(commands.acceptShipment({shipmentId, {{resourceId, 20.0}}}), "The shipment was not accepted.");
-    require(commands.openBatches(shipmentId).size() == 1, "The persisted resource did not produce a batch.");
+    const auto opened = commands.openBatches(shipmentId);
+    require(opened.status == OpenBatchesStatus::Opened && opened.batchIds.size() == 1,
+            "The persisted resource did not produce a batch.");
     const auto batches = queries.getBatches();
     require(batches.size() == 1 && batches.front().expirationDate == Date(4, 11, 2026),
             "Batch expiration should use the saved shelf life.");
@@ -135,7 +145,7 @@ void testSupplierPersistence(const std::string& databasePath) {
         SqliteInventoryRepository repository(databasePath);
         ResourceBatchService commands(repository);
         const auto resource = repository.findResource(7);
-        require(resource && resource->name == "Insumo anterior" && repository.findShelfLife(7) == 5,
+        require(resource && resource->getName() == "Insumo anterior" && repository.findShelfLife(7) == 5,
                 "Opening an earlier database should preserve its resources.");
         supplierId = commands.createSupplier(name, cnpj, contact, terms);
         inactiveId = commands.createSupplier("Fornecedor inativo", "02.345.678/0001-90", "", "");
@@ -160,15 +170,15 @@ void testSupplierPersistence(const std::string& databasePath) {
     require(queries.getSuppliers().size() == 2, "The duplicate changed the supplier list.");
 
     const Date receiptDate(28, 10, 2026);
-    const int shipmentId = commands.createShipment(supplierId, receiptDate);
+    const int shipmentId = commands.createShipment(supplierId, inputDate(receiptDate));
     const auto shipments = queries.getShipments();
     require(shipments.size() == 1 && shipments.front().id == shipmentId &&
             shipments.front().supplierId == supplierId, "The shipment should use the saved supplier.");
     requireError([&] {
-        commands.createShipment(inactiveId, receiptDate);
+        commands.createShipment(inactiveId, inputDate(receiptDate));
     }, "Supplier is inactive.");
     requireError([&] {
-        commands.createShipment(inactiveId + 1, receiptDate);
+        commands.createShipment(inactiveId + 1, inputDate(receiptDate));
     }, "Supplier not found.");
 }
 
@@ -188,14 +198,13 @@ void testShipmentPersistence(const std::string& databasePath) {
         commands.setShelfLife(blendId, 7);
         commands.setShelfLife(breadId, 2);
 
-        auto invalid = BurgerFactory::createShipmentDraft(0, supplierId, receiptDate);
-        invalid.addResource(blendId, 20.5);
-        invalid.addResource(breadId + 1, 12.0);
-        requireError([&] { repository.insertShipment(invalid); }, "FOREIGN KEY constraint failed");
+        auto invalid = Shipment::restore(0, supplierId, receiptDate, false,
+            {{blendId, 20.5}, {breadId + 1, 12.0}}, {});
+        requireError([&] { repository.insertShipment(*invalid); }, "FOREIGN KEY constraint failed");
         require(queries.getShipments().empty(),
                 "A failure on the second item should roll back the whole shipment.");
 
-        ShipmentDraft draft(supplierId, receiptDate);
+        ShipmentDraft draft(supplierId, inputDate(receiptDate));
         draft.resources.emplace(breadId, 12.0);
         draft.resources.emplace(blendId, 20.5);
         draft.unitPurchasePrices.emplace(breadId, breadPrice);
@@ -205,7 +214,7 @@ void testShipmentPersistence(const std::string& databasePath) {
         require(queries.getShipments().empty(), "An invalid item price should leave the database unchanged.");
         draft.unitPurchasePrices.at(blendId) = blendPrice;
         shipmentId = commands.createShipment(draft);
-        emptyShipmentId = commands.createShipment(supplierId, receiptDate);
+        emptyShipmentId = commands.createShipment(supplierId, inputDate(receiptDate));
     }
 
     {
@@ -224,22 +233,30 @@ void testShipmentPersistence(const std::string& databasePath) {
                 shipment.unitPurchasePrices.at(breadId) == breadPrice,
                 "Declared prices should survive reopening before acceptance.");
         require(shipments.back().id == emptyShipmentId && shipments.back().resources.empty() &&
-                !commands.acceptShipment({emptyShipmentId, {}}) &&
-                !repository.saveShipmentAcceptance(emptyShipmentId),
+                !commands.acceptShipment({emptyShipmentId, {}}),
                 "An empty shipment should stay pending.");
+        const auto empty = repository.findShipment(emptyShipmentId);
+        require(empty && !repository.saveShipmentAcceptance(*empty),
+                "The repository should not accept a pending or empty shipment snapshot.");
         require(!commands.acceptShipment({shipmentId, {{blendId, 20.0}, {breadId, 12.0}}}) &&
                 !commands.acceptShipment({shipmentId, {{blendId, 20.5}, {breadId, std::numeric_limits<double>::quiet_NaN()}}}),
                 "A mismatched measurement should leave the shipment pending.");
 
-        require(!commands.acceptShipment({shipmentId, {{blendId, 20.5}, {blendId, 20.5}}}) &&
-                !commands.acceptShipment({shipmentId, {{blendId, 20.5}, {breadId + 1000, 12.0}}}) &&
+        require(!commands.acceptShipment({shipmentId, {{blendId, 20.5}, {breadId + 1000, 12.0}}}) &&
                 !commands.acceptShipment({shipmentId, {{blendId, 20.5}}}),
-                "Duplicate, unexpected, or missing resource IDs should be rejected.");
+                "Unexpected or missing resource IDs should be rejected.");
 
-        const auto pending = concurrentReader.findShipment(shipmentId);
-        require(pending && !pending->isAccepted(), "The shipment should still be pending.");
+        const auto alteredSnapshot = concurrentReader.findShipment(shipmentId);
+        require(alteredSnapshot && !alteredSnapshot->isAccepted(), "The shipment should still be pending.");
+        alteredSnapshot->addResource(blendId, 1.0);
+        require(alteredSnapshot->accept({{breadId, 12.0}, {blendId, 21.5}}) &&
+                !concurrentReader.saveShipmentAcceptance(*alteredSnapshot),
+                "An altered stale declaration should not be accepted into persistent storage.");
+        const auto staleSnapshot = concurrentReader.findShipment(shipmentId);
+        require(staleSnapshot && !staleSnapshot->isAccepted(), "The rejected snapshot should remain pending.");
         require(commands.acceptShipment({shipmentId, {{breadId, 12.0}, {blendId, 20.5}}}), "Acceptance did not succeed.");
-        require(!concurrentReader.saveShipmentAcceptance(shipmentId),
+        require(staleSnapshot->accept({{breadId, 12.0}, {blendId, 20.5}}) &&
+                !concurrentReader.saveShipmentAcceptance(*staleSnapshot),
                 "A second connection should not accept the same shipment again.");
     }
 
@@ -265,8 +282,11 @@ void testShipmentPersistence(const std::string& databasePath) {
         require(queries.getBatches().empty(), "The first batch should be rolled back with the second.");
         executeTestSql(databasePath, "DROP TRIGGER fail_second_batch");
 
-        batchIds = commands.openBatches(shipmentId);
-        require(batchIds.size() == 2 && commands.openBatches(shipmentId).empty(),
+        const auto opened = commands.openBatches(shipmentId);
+        batchIds = opened.batchIds;
+        const auto duplicateOpen = commands.openBatches(shipmentId);
+        require(opened.status == OpenBatchesStatus::Opened && batchIds.size() == 2 &&
+                duplicateOpen.status == OpenBatchesStatus::AlreadyOpened && duplicateOpen.batchIds.empty(),
                 "An accepted shipment should open all its batches once.");
     }
 
@@ -286,14 +306,14 @@ void testShipmentPersistence(const std::string& databasePath) {
                 bread.shipmentId == shipmentId && bread.quantity == 12.0 && bread.purchasePrice == breadPrice &&
                 bread.expirationDate == Date(2, 3, 2024) && bread.status == BatchStatus::AVAILABLE,
                 "The bread batch fields were not restored.");
-        require(commands.openBatches(shipmentId).empty() &&
-                repository.insertBatchesForShipment(shipmentId, repository.getBatches()).empty(),
+        require(commands.openBatches(shipmentId).status == OpenBatchesStatus::AlreadyOpened &&
+                repository.insertBatchesForShipment(shipmentId, {}).status == OpenBatchesStatus::AlreadyOpened,
                 "Reopening a shipment should keep the existing batches.");
 
         const auto priority = queries.getPriorityBatches();
         require(priority.size() == 2 && priority[0].id == bread.id && priority[1].id == blend.id,
                 "Persisted batches should be prioritized by expiration.");
-        commands.reevaluateBatchStatus(Date(5, 3, 2024));
+        commands.reevaluateBatchStatus(DateInput{5, 3, 2024});
     }
 
     SqliteInventoryRepository repository(databasePath);
@@ -302,11 +322,9 @@ void testShipmentPersistence(const std::string& databasePath) {
     const auto batches = queries.getBatches();
     require(batches.size() == 2 && batches[0].status == BatchStatus::NEAR_EXPIRATION &&
             batches[1].status == BatchStatus::EXPIRED, "Reevaluated statuses should survive reopening.");
-    const auto commandPriority = commands.getPriorityBatches();
     const auto queryPriority = queries.getPriorityBatches();
-    require(commandPriority.size() == 1 && commandPriority.front().getId() == batchIds[0] &&
-            queryPriority.size() == 1 && queryPriority.front().id == batchIds[0],
-            "Both services should exclude expired batches from consumption priority.");
+    require(queryPriority.size() == 1 && queryPriority.front().id == batchIds[0],
+            "The query service should exclude expired batches from consumption priority.");
 }
 
 /** @brief Verifies loading and using shipment items without a stored unit price. */
@@ -318,7 +336,7 @@ void testLegacyShipmentItemPrice(const std::string& databasePath) {
         resourceId = commands.createResource("Blend");
         commands.setShelfLife(resourceId, 7);
         const int supplierId = commands.createSupplier("Frigorífico", "123", "", "");
-        ShipmentDraft draft(supplierId, Date(28, 10, 2026));
+        ShipmentDraft draft(supplierId, DateInput{28, 10, 2026});
         draft.resources.emplace(resourceId, 10.0);
         shipmentId = commands.createShipment(draft);
         require(commands.acceptShipment({shipmentId, {{resourceId, 10.0}}}), "Could not create an accepted legacy shipment.");
@@ -331,9 +349,12 @@ void testLegacyShipmentItemPrice(const std::string& databasePath) {
     require(shipment && shipment->isAccepted() && shipment->getResources().at(resourceId) == 10.0 &&
             shipment->getUnitPurchasePrice(resourceId) == 0.0,
             "Existing shipment items should retain their quantities and get a zero price by default.");
-    require(commands.openBatches(shipmentId).size() == 1, "The legacy shipment should still open a batch.");
-    const auto batches = repository.getBatches();
-    require(batches.size() == 1 && batches.front().getPurchasePrice() == 0.0,
+    const auto opened = commands.openBatches(shipmentId);
+    require(opened.status == OpenBatchesStatus::Opened && opened.batchIds.size() == 1,
+            "The legacy shipment should still open a batch.");
+    ResourceBatchQueryService queries(repository);
+    const auto batches = queries.getBatches();
+    require(batches.size() == 1 && batches.front().purchasePrice == 0.0,
             "A batch opened from a legacy item should use its default price.");
 }
 

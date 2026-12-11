@@ -5,10 +5,10 @@
 
 #include "ResourceBatchQueryService.h"
 
-#include "IInventoryRepository.h"
+#include "BatchPriority.h"
+#include "IInventoryReadModel.h"
 #include <algorithm>
 #include <map>
-#include "bodies/ResourceBatchQueryServiceBody.h"
 
 namespace {
 
@@ -52,49 +52,35 @@ double rate(int part, int whole) {
 
 } // namespace
 
-/** @copydoc ResourceBatchQueryService::ResourceBatchQueryService */
-ResourceBatchQueryService::ResourceBatchQueryService(const IInventoryRepository& repository) {
-    pImpl_->inventoryRepository_ = &repository;
-}
-
-/**
- * @copydoc ResourceBatchQueryService::~ResourceBatchQueryService
- */
-ResourceBatchQueryService::~ResourceBatchQueryService() = default;
+ResourceBatchQueryService::ResourceBatchQueryService(const IInventoryReadModel& readModel)
+    : readModel_(readModel) {}
 
 /**
  * @copydoc ResourceBatchQueryService::getResources
  */
 std::vector<ResourceView> ResourceBatchQueryService::getResources() const {
-    return pImpl_->inventoryRepository_->getResources();
+    return readModel_.getResources();
 }
 
 /**
  * @copydoc ResourceBatchQueryService::getSuppliers
  */
 std::vector<SupplierView> ResourceBatchQueryService::getSuppliers() const {
-    return pImpl_->inventoryRepository_->getSuppliers();
+    return readModel_.getSuppliers();
 }
 
 /**
  * @copydoc ResourceBatchQueryService::getShipments
  */
 std::vector<ShipmentView> ResourceBatchQueryService::getShipments() const {
-    return pImpl_->inventoryRepository_->getShipments();
+    return readModel_.getShipments();
 }
 
 /**
  * @copydoc ResourceBatchQueryService::getBatches
  */
 std::vector<BatchView> ResourceBatchQueryService::getBatches() const {
-    std::vector<BatchView> result;
-    const auto batches = pImpl_->inventoryRepository_->getBatches();
-    for (const Batch& batch : batches) {
-        result.push_back({batch.getId(), batch.getResourceId(), batch.getShipmentId(),
-                          batch.getQuantity(), batch.getPurchasePrice(),
-                          batch.getExpirationDate(), batch.getStatus()});
-    }
-    return result;
+    return readModel_.getBatches();
 }
 
 /**
@@ -103,25 +89,14 @@ std::vector<BatchView> ResourceBatchQueryService::getBatches() const {
  * then by batch identifier.
  */
 std::vector<BatchView> ResourceBatchQueryService::getPriorityBatches() const {
-    std::vector<Batch> batches;
-    const auto allBatches = pImpl_->inventoryRepository_->getBatches();
-    for (const Batch& batch : allBatches) {
-        if (batch.isUsable()) batches.push_back(batch);
-    }
-    std::sort(batches.begin(), batches.end(), [](const Batch& left, const Batch& right) {
-        if (left.getExpirationDate() == right.getExpirationDate()) {
-            return left.getId() < right.getId();
-        }
-        return left.getExpirationDate() < right.getExpirationDate();
+    auto batches = getBatches();
+    batches.erase(std::remove_if(batches.begin(), batches.end(), [](const BatchView& batch) {
+        return !BatchPriority::isUsable(batch.quantity, batch.status);
+    }), batches.end());
+    std::sort(batches.begin(), batches.end(), [](const BatchView& left, const BatchView& right) {
+        return BatchPriority::precedes(left.id, left.expirationDate, right.id, right.expirationDate);
     });
-
-    std::vector<BatchView> result;
-    for (const Batch& batch : batches) {
-        result.push_back({batch.getId(), batch.getResourceId(), batch.getShipmentId(),
-                          batch.getQuantity(), batch.getPurchasePrice(),
-                          batch.getExpirationDate(), batch.getStatus()});
-    }
-    return result;
+    return batches;
 }
 
 /**

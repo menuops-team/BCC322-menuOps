@@ -71,6 +71,10 @@ public:
      * @brief Tests the operator greater than behavior of Date.
      */
     static void unit_Date_operatorGreaterThan();
+    /**
+     * @brief Tests calendar-day arithmetic across month, year, and leap-day boundaries.
+     */
+    static void unit_Date_dayArithmetic();
 };
 
 /** @brief Executa todos os testes unitários da classe Date. */

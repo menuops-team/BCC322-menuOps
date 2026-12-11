@@ -5,8 +5,8 @@
 
 #include "SupplierPage.h"
 
-#include "IResourceBatchQueries.h"
-#include "IResourceBatchService.h"
+#include "ISupplierQueries.h"
+#include "ISupplierRegistry.h"
 
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -24,7 +24,7 @@
 /**
  * @brief Constructs SupplierPage and initializes the object.
  */
-SupplierPage::SupplierPage(IResourceBatchService& commands, IResourceBatchQueries& queries,
+SupplierPage::SupplierPage(ISupplierRegistry& commands, ISupplierQueries& queries,
                            QWidget* parent)
     : QWidget(parent), commands_(commands), queries_(queries),
       model_(new QStandardItemModel(this)) {

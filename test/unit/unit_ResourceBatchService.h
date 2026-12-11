@@ -8,7 +8,7 @@
 
 /**
  * @class UnitResourceBatchServiceTests
- * @brief Groups the unit tests of ResourceBatchService (friend of ResourceBatchService).
+ * @brief Groups the unit tests of ResourceBatchService.
  */
 class UnitResourceBatchServiceTests {
 public:
@@ -33,9 +33,9 @@ public:
      */
     static void unit_ResourceBatchService_createShipmentByDate();
     /**
-     * @brief Tests creating ShipmentByObject through ResourceBatchService.
+     * @brief Tests registering shipments from a draft.
      */
-    static void unit_ResourceBatchService_createShipmentByObject();
+    static void unit_ResourceBatchService_createShipmentFromDraft();
     /**
      * @brief Tests shipment inspection and acceptance.
      */
@@ -45,9 +45,9 @@ public:
      */
     static void unit_ResourceBatchService_openBatches();
     /**
-     * @brief Tests retrieval of PriorityBatches from ResourceBatchService.
+     * @brief Tests query priority before and after status reevaluation.
      */
-    static void unit_ResourceBatchService_getPriorityBatches();
+    static void unit_ResourceBatchService_priorityAfterReevaluation();
     /**
      * @brief Tests recalculating batch statuses for a reference date.
      */

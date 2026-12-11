@@ -16,17 +16,15 @@ using namespace std;
  */
 Resource::Resource(const Resource& other) : Handle<ResourceBody>(other) {}
 
-/**
- * @brief Constructs Resource and initializes the object.
- */
-Resource::Resource(int id, const std::string& name) {
-    setId(id);
+Resource::Resource(const std::string& name) {
+    pImpl_->id = 0;
     setName(name);
 }
 
-/**
- * @brief Assigns another Resource state to this object.
- */
+Resource::Resource(int id, const std::string& name) : Resource(name) {
+    setId(id);
+}
+
 Resource& Resource::operator=(const Resource& other) {
     Handle<ResourceBody>::operator=(other);
     return *this;
@@ -79,3 +77,15 @@ bool Resource::hasId(int id) const { return pImpl_->id == id; }
  * @copydoc Resource::hasName
  */
 bool Resource::hasName(const string& name) const { return pImpl_->name == name; }
+
+Resource Resource::create(const std::string& name) {
+    try {
+        return Resource(name);
+    } catch (const std::invalid_argument&) {
+        throw std::runtime_error("Invalid resource data.");
+    }
+}
+
+std::unique_ptr<Resource> Resource::restore(int id, const std::string& name) {
+    return std::unique_ptr<Resource>(new Resource(id, name));
+}

@@ -4,6 +4,7 @@
  */
 
 #include "Batch.h"
+#include "BatchPriority.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -97,10 +98,18 @@ BatchStatus Batch::getStatus() const {
  * @copydoc Batch::isUsable
  */
 bool Batch::isUsable() const {
-    return (pImpl_->status == BatchStatus::AVAILABLE || pImpl_->status == BatchStatus::NEAR_EXPIRATION)
-        && pImpl_->quantity > 0.0;
+    return BatchPriority::isUsable(getQuantity(), getStatus());
 }
 
+BatchStatus Batch::statusAt(const Date& today) const {
+    constexpr int nearExpirationDays = 3;
+    if (getQuantity() <= 0.0) return BatchStatus::DEPLETED;
+
+    const auto daysLeft = today.daysBetween(getExpirationDate());
+    if (daysLeft < 0) return BatchStatus::EXPIRED;
+    if (daysLeft <= nearExpirationDays) return BatchStatus::NEAR_EXPIRATION;
+    return BatchStatus::AVAILABLE;
+}
 
 /**
  * @copydoc Batch::setId

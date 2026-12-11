@@ -3,9 +3,9 @@
  * @brief Implements shipment creation, storage, and quantity tracking.
  */
 
-#include "../include/Shipment.h"
+#include "Shipment.h"
+
 #include <cmath>
-#include <set>
 #include <stdexcept>
 #include "bodies/ShipmentBody.h"
 #include "bodies/CopyOnWrite.h"
@@ -91,17 +91,7 @@ void Shipment::setReceiptDate(const Date& receiptDate) {
     pImpl_->receiptDate = receiptDate;
 }
 
-/**
- * @copydoc Shipment::setAccepted
- */
-void Shipment::setAccepted(bool accepted) {
-    makeUnique(pImpl_);
-    pImpl_->accepted = accepted;
-}
-
-/**
- * @brief Implements addResource for Shipment.
- */
+/** @copydoc Shipment::addResource */
 void Shipment::addResource(int resourceId, double quantity) {
     makeUnique(pImpl_);
     pImpl_->resources[resourceId] += quantity;
@@ -159,25 +149,63 @@ bool Shipment::canBeAccepted() const {
     return !pImpl_->accepted && !pImpl_->resources.empty();
 }
 
-/**
- * @copydoc Shipment::matchesMeasuredQuantities
- */
-bool Shipment::matchesMeasuredQuantities(const vector<ShipmentMeasurement>& quantities) const {
-    if (pImpl_->resources.empty() || pImpl_->resources.size() != quantities.size()) return false;
-    std::set<int> seen;
-    for (const auto& measured : quantities) {
-        const auto item = pImpl_->resources.find(measured.resourceId);
-        if (item == pImpl_->resources.end() || !seen.insert(measured.resourceId).second ||
-            !std::isfinite(item->second) || !std::isfinite(measured.quantity) ||
-            std::fabs(item->second - measured.quantity) > 1e-6) return false;
+bool Shipment::accept(const std::map<int, double>& measured) {
+    const auto& declared = getResources();
+    if (!canBeAccepted() || declared.size() != measured.size()) return false;
+
+    for (const auto& [resourceId, quantity] : measured) {
+        const auto item = declared.find(resourceId);
+        if (item == declared.end() || !std::isfinite(item->second) || !std::isfinite(quantity) ||
+            std::fabs(item->second - quantity) > 1e-6) {
+            return false;
+        }
     }
+
+    makeUnique(pImpl_);
+    pImpl_->accepted = true;
     return true;
 }
 
-/**
- * @copydoc Shipment::accept
- */
-void Shipment::accept() {
-    makeUnique(pImpl_);
-    pImpl_->accepted = true;
+Shipment Shipment::create(int supplierId, const Date& receiptDate,
+    const std::map<int, double>& resources, const std::map<int, double>& unitPurchasePrices) {
+    if (!receiptDate.isValid()) throw std::runtime_error("Invalid receipt date.");
+
+    Shipment shipment(0, supplierId, receiptDate);
+    for (const auto& [resourceId, quantity] : resources) {
+        if (!std::isfinite(quantity) || quantity <= 0.0) {
+            throw std::runtime_error("Invalid shipment items.");
+        }
+        shipment.addResource(resourceId, quantity);
+    }
+    for (const auto& [resourceId, price] : unitPurchasePrices) {
+        shipment.setUnitPurchasePrice(resourceId, price);
+    }
+    return shipment;
+}
+
+std::unique_ptr<Shipment> Shipment::restore(int id, int supplierId, const Date& receiptDate,
+    bool accepted, const std::map<int, double>& resources,
+    const std::map<int, double>& unitPurchasePrices) {
+    auto shipment = std::unique_ptr<Shipment>(new Shipment(id, supplierId, receiptDate));
+    shipment->pImpl_->resources = resources;
+    for (const auto& [resourceId, price] : unitPurchasePrices) {
+        shipment->setUnitPurchasePrice(resourceId, price);
+    }
+    shipment->pImpl_->accepted = accepted;
+    return shipment;
+}
+
+std::vector<BatchDraft> Shipment::draftBatches(const std::map<int, int>& shelfLives) const {
+    if (!isAccepted()) throw std::logic_error("Shipment has not been accepted.");
+
+    std::vector<BatchDraft> drafts;
+    drafts.reserve(getResources().size());
+    const Date receiptDate = getReceiptDate();
+    for (const auto& [resourceId, quantity] : getResources()) {
+        const int days = shelfLives.at(resourceId);
+        if (days <= 0) throw std::invalid_argument("Shelf life must be positive.");
+        drafts.push_back({getId(), resourceId, quantity, getUnitPurchasePrice(resourceId),
+                          receiptDate.addDays(days), BatchStatus::AVAILABLE, days});
+    }
+    return drafts;
 }

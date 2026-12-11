@@ -13,6 +13,7 @@
 #include "BurgerStore.h"
 #include "InMemoryInventoryRepository.h"
 #include "Date.h"
+#include "DateInput.h"
 #include "ResourceBatchQueryService.h"
 #include "ResourceBatchService.h"
 #include "Shipment.h"
@@ -41,13 +42,13 @@ struct Fixture {
         gama = service.createSupplier("Gama", "33.333.333/0001-33", "g@mail.com", "72h");
         carne = service.createResource("Carne");
         pao = service.createResource("Pao");
-        burger.getShelfLifeTable().setShelfLife(carne, 10);
-        burger.getShelfLifeTable().setShelfLife(pao, 3);
+        service.setShelfLife(carne, 10);
+        service.setShelfLife(pao, 3);
     }
 
     /** Registers a shipment with one item and optionally accepts it. */
     int ship(int supplierId, int resourceId, double quantity, double price, bool accept) {
-        ShipmentDraft draft(supplierId, Date(1, 6, 2026));
+        ShipmentDraft draft(supplierId, DateInput{1, 6, 2026});
         draft.resources[resourceId] = quantity;
         draft.unitPurchasePrices[resourceId] = price;
         int id = service.createShipment(draft);

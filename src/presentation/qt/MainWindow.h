@@ -9,30 +9,24 @@
 #include <QMainWindow>
 #include <QString>
 #include <functional>
+#include <vector>
 
-class IResourceCatalog;
-class ISupplierRegistry;
-class IReceiving;
-class IStockMaintenance;
-class IResourceQueries;
-class ISupplierQueries;
-class IShipmentQueries;
-class IBatchQueries;
-class ISupplierReports;
 class QListWidget;
 class QStackedWidget;
 
-/** Qt desktop adapter. Each page receives only the application ports it needs. */
+/** @brief A page prepared by the desktop composition root. */
+struct MainWindowPage {
+    QString title; ///< Navigation label for the page.
+    QWidget* widget; ///< Page widget; ownership transfers to MainWindow.
+    std::function<void()> refresh; ///< Optional action run when the page is selected.
+};
+
+/** Qt desktop adapter that presents prepared pages without knowing application ports. */
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 
 public:
-    MainWindow(IResourceCatalog& catalog, ISupplierRegistry& suppliers,
-               IReceiving& receiving, IStockMaintenance& stock,
-               IResourceQueries& resourceQueries, ISupplierQueries& supplierQueries,
-               IShipmentQueries& shipmentQueries, IBatchQueries& batchQueries,
-               ISupplierReports& reports,
-               QWidget* parent = nullptr);
+    explicit MainWindow(std::vector<MainWindowPage> pages, QWidget* parent = nullptr);
 
 private:
     QListWidget* navigation_;

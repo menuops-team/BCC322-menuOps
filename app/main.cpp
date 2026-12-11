@@ -2,6 +2,7 @@
 #include "ResourceBatchQueryService.h"
 #include "SqliteInventoryRepository.h"
 #include "MainWindow.h"
+#include "MainWindowComposition.h"
 
 #include <QApplication>
 #include <QDir>
@@ -24,8 +25,8 @@ int main(int argc, char* argv[]) {
         SqliteInventoryRepository repository(databasePath.toStdString());
         ResourceBatchService commands(repository);
         ResourceBatchQueryService queries(repository);
-        MainWindow window(commands, commands, commands, commands,
-                          queries, queries, queries, queries, queries);
+        MainWindow window(createMainWindowPages(
+            {commands, commands, commands, commands, queries, queries, queries, queries, queries}));
         window.show();
 
         return app.exec();

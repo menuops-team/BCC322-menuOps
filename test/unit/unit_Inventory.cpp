@@ -6,6 +6,7 @@
 #include "unit_Inventory.h"
 
 #include <cassert>
+#include <stdexcept>
 #include <vector>
 
 #include "Batch.h"
@@ -149,18 +150,34 @@ void UnitInventoryTests::unit_Inventory_getBatches() {
     Inventory inventory;
     inventory.pImpl_->batches = {makeBatch(1), makeBatch(2)};
 
-    // non-const: changes through the reference reach the inventory
-    vector<Batch>& mutableRef = inventory.getBatches();
-    assert(&mutableRef == &inventory.pImpl_->batches);
-    mutableRef.push_back(makeBatch(3));
-    assert(inventory.pImpl_->batches.size() == 3);
-
-    // const: read-only view of the same vector
-    const Inventory& constInventory = inventory;
-    const vector<Batch>& constRef = constInventory.getBatches();
+    const vector<Batch>& constRef = inventory.getBatches();
     assert(&constRef == &inventory.pImpl_->batches);
-    assert(constRef.size() == 3);
-    assert(constRef[2].getId() == 3);
+    assert(constRef.size() == 2);
+    assert(constRef[1].getId() == 2);
+}
+
+/** @copydoc UnitInventoryTests::unit_Inventory_bulkUpdatesAreAtomic */
+void UnitInventoryTests::unit_Inventory_bulkUpdatesAreAtomic() {
+    Inventory inventory(vector<Batch>{makeBatch(1), makeBatch(2)});
+    inventory.addBatches(vector<Batch>{makeBatch(3)});
+    assert(inventory.getBatchCount() == 3);
+
+    Batch update = makeBatch(1);
+    update.setStatus(BatchStatus::EXPIRED);
+    Batch missing = makeBatch(99);
+    missing.setStatus(BatchStatus::EXPIRED);
+
+    bool threw = false;
+    try {
+        inventory.updateBatchStatuses(vector<Batch>{update, missing});
+    } catch (const runtime_error&) {
+        threw = true;
+    }
+    assert(threw);
+    assert(inventory.getBatches()[0].getStatus() == BatchStatus::AVAILABLE);
+
+    inventory.updateBatchStatuses(vector<Batch>{update});
+    assert(inventory.getBatches()[0].getStatus() == BatchStatus::EXPIRED);
 }
 
 void UnitInventoryTests::unit_Inventory_getBatchCount() {
@@ -211,6 +228,7 @@ void run_unit_test_Inventory() {
     UnitInventoryTests::unit_Inventory_addBatch();
     UnitInventoryTests::unit_Inventory_removeBatch();
     UnitInventoryTests::unit_Inventory_getBatches();
+    UnitInventoryTests::unit_Inventory_bulkUpdatesAreAtomic();
     UnitInventoryTests::unit_Inventory_getBatchCount();
     UnitInventoryTests::unit_Inventory_isEmpty();
     UnitInventoryTests::unit_Inventory_clear();

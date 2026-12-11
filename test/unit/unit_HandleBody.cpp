@@ -94,10 +94,9 @@ void UnitHandleBodyTests::unit_Handle_domainClasses() {
 void UnitHandleBodyTests::unit_Handle_deepCopy() {
     Inventory a;
     a.addBatch(Batch(1, 2, 3, 10.0, 5.0, Date(1, 2, 2026), BatchStatus::AVAILABLE));
-    std::vector<Batch>& escaped = a.getBatches();
     Inventory b(a);
     assert(a.pImpl_ != b.pImpl_);
-    escaped.clear();
+    a.clear();
     assert(a.isEmpty() && b.getBatchCount() == 1);
 }
 

@@ -202,7 +202,9 @@ OpenBatchesResult InMemoryInventoryRepository::insertBatchesForShipment(
         }
     }
 
-    auto saved = store_.getInventory().getBatches();
+    const auto& saved = store_.getInventory().getBatches();
+    std::vector<Batch> additions;
+    additions.reserve(drafts.size());
     int largest = 0;
     for (const Batch& batch : saved) largest = std::max(largest, batch.getId());
     if (drafts.size() > static_cast<std::size_t>(std::numeric_limits<int>::max() - largest)) {
@@ -211,11 +213,11 @@ OpenBatchesResult InMemoryInventoryRepository::insertBatchesForShipment(
     OpenBatchesResult result{OpenBatchesStatus::Opened, {}};
     result.batchIds.reserve(drafts.size());
     for (const BatchDraft& draft : drafts) {
-        saved.emplace_back(++largest, draft.resourceId, draft.shipmentId, draft.quantity,
+        additions.emplace_back(++largest, draft.resourceId, draft.shipmentId, draft.quantity,
                            draft.purchasePrice, draft.expirationDate, draft.status);
         result.batchIds.push_back(largest);
     }
-    store_.getInventory().getBatches().swap(saved);
+    store_.getInventory().addBatches(additions);
     return result;
 }
 
@@ -244,14 +246,5 @@ std::vector<Batch> InMemoryInventoryRepository::getBatchEntities() const {
  */
 void InMemoryInventoryRepository::saveBatchStatuses(const std::vector<Batch>& batches) {
     if (batches.empty()) return;
-    auto saved = store_.getInventory().getBatches();
-    std::unordered_map<int, Batch*> byId;
-    byId.reserve(saved.size());
-    for (Batch& batch : saved) byId.emplace(batch.getId(), &batch);
-    for (const Batch& batch : batches) {
-        const auto found = byId.find(batch.getId());
-        if (found == byId.end()) throw std::runtime_error("Batch not found.");
-        found->second->setStatus(batch.getStatus());
-    }
-    store_.getInventory().getBatches().swap(saved);
+    store_.getInventory().updateBatchStatuses(batches);
 }

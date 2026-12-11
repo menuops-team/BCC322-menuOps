@@ -6,6 +6,9 @@
 #include "Inventory.h"
 #include "bodies/InventoryBody.h"
 
+#include <stdexcept>
+#include <unordered_map>
+
 using namespace std;
 
 /**
@@ -20,7 +23,6 @@ Inventory::Inventory(const std::vector<Batch>& batches) : Inventory() {
     pImpl_->batches = batches;
 }
 
-// Copia profunda: getBatches() entrega referencia mutavel, que nao pode ser compartilhada.
 /**
  * @brief Constructs Inventory and copies the existing state into the new object.
  */
@@ -49,6 +51,29 @@ void Inventory::addBatch(const Batch& batch) {
     pImpl_->batches.push_back(batch);
 }
 
+/** @copydoc Inventory::addBatches */
+void Inventory::addBatches(const std::vector<Batch>& batches) {
+    auto replacement = pImpl_->batches;
+    replacement.insert(replacement.end(), batches.begin(), batches.end());
+    pImpl_->batches.swap(replacement);
+}
+
+/** @copydoc Inventory::updateBatchStatuses */
+void Inventory::updateBatchStatuses(const std::vector<Batch>& batches) {
+    auto replacement = pImpl_->batches;
+    std::unordered_map<int, Batch*> byId;
+    byId.reserve(replacement.size());
+    for (Batch& batch : replacement) byId.emplace(batch.getId(), &batch);
+
+    for (const Batch& batch : batches) {
+        const auto found = byId.find(batch.getId());
+        if (found == byId.end()) throw std::runtime_error("Batch not found.");
+        found->second->setStatus(batch.getStatus());
+    }
+
+    pImpl_->batches.swap(replacement);
+}
+
 /**
  * @copydoc Inventory::removeBatch
  */
@@ -63,10 +88,6 @@ bool Inventory::removeBatch(int index) {
 /**
  * @brief Returns the Batches collection or domain component.
  */
-vector<Batch>& Inventory::getBatches() {
-    return pImpl_->batches;
-}
-
 /**
  * @brief Returns the Batches collection or domain component.
  */

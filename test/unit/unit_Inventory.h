@@ -40,6 +40,8 @@ public:
      * @brief Tests retrieval of Batches from Inventory.
      */
     static void unit_Inventory_getBatches();
+    /** @brief Tests atomic bulk insertion and status updates. */
+    static void unit_Inventory_bulkUpdatesAreAtomic();
     /**
      * @brief Tests retrieval of BatchCount from Inventory.
      */

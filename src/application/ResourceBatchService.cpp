@@ -41,11 +41,6 @@ void ResourceBatchService::requireActiveSupplier(int supplierId) const {
     if (!supplier->canReceiveShipments()) throw std::runtime_error("Supplier is inactive.");
 }
 
-int ResourceBatchService::createShipment(int supplierId, const DateInput& receiptDate) {
-    requireActiveSupplier(supplierId);
-    return repository_.insertShipment(Shipment::create(supplierId, toDate(receiptDate)));
-}
-
 int ResourceBatchService::createShipment(const ShipmentDraft& draft) {
     if (draft.resources.empty()) throw std::runtime_error("Invalid shipment items.");
 

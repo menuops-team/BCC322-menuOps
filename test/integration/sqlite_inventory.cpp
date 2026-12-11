@@ -56,6 +56,12 @@ DateInput inputDate(const Date& date) {
     return {date.getDay(), date.getMonth(), date.getYear()};
 }
 
+/** @brief Seeds an empty shipment directly in the repository for defensive tests. */
+int insertEmptyShipmentForTest(SqliteInventoryRepository& repository, int supplierId,
+                               const Date& receiptDate) {
+    return repository.insertShipment(Shipment::create(supplierId, receiptDate));
+}
+
 /** @brief Verifies that an action throws an exception with the expected message. */
 template <typename Action>
 void requireError(Action action, const char* expectedMessage) {
@@ -170,15 +176,21 @@ void testSupplierPersistence(const std::string& databasePath) {
     require(queries.getSuppliers().size() == 2, "The duplicate changed the supplier list.");
 
     const Date receiptDate(28, 10, 2026);
-    const int shipmentId = commands.createShipment(supplierId, inputDate(receiptDate));
+    ShipmentDraft shipmentDraft(supplierId, inputDate(receiptDate));
+    shipmentDraft.resources.emplace(7, 1.0);
+    const int shipmentId = commands.createShipment(shipmentDraft);
     const auto shipments = queries.getShipments();
     require(shipments.size() == 1 && shipments.front().id == shipmentId &&
             shipments.front().supplierId == supplierId, "The shipment should use the saved supplier.");
     requireError([&] {
-        commands.createShipment(inactiveId, inputDate(receiptDate));
+        ShipmentDraft inactiveDraft(inactiveId, inputDate(receiptDate));
+        inactiveDraft.resources.emplace(7, 1.0);
+        commands.createShipment(inactiveDraft);
     }, "Supplier is inactive.");
     requireError([&] {
-        commands.createShipment(inactiveId + 1, inputDate(receiptDate));
+        ShipmentDraft missingSupplierDraft(inactiveId + 1, inputDate(receiptDate));
+        missingSupplierDraft.resources.emplace(7, 1.0);
+        commands.createShipment(missingSupplierDraft);
     }, "Supplier not found.");
 }
 
@@ -214,7 +226,7 @@ void testShipmentPersistence(const std::string& databasePath) {
         require(queries.getShipments().empty(), "An invalid item price should leave the database unchanged.");
         draft.unitPurchasePrices.at(blendId) = blendPrice;
         shipmentId = commands.createShipment(draft);
-        emptyShipmentId = commands.createShipment(supplierId, inputDate(receiptDate));
+        emptyShipmentId = insertEmptyShipmentForTest(repository, supplierId, receiptDate);
     }
 
     {

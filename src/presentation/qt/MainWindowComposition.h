@@ -1,6 +1,6 @@
 /**
  * @file MainWindowComposition.h
- * @brief Declares the desktop page composition root.
+ * @brief Declares factories for the desktop pages.
  */
 
 #ifndef MENUOPS_MAINWINDOWCOMPOSITION_H
@@ -18,24 +18,15 @@ class IShipmentQueries;
 class IBatchQueries;
 class ISupplierReports;
 
-/** @brief Application interfaces needed to construct the desktop pages. */
-struct MainWindowPorts {
-    IResourceCatalog& catalog;
-    ISupplierRegistry& suppliers;
-    IReceiving& receiving;
-    IStockMaintenance& stock;
-    IResourceQueries& resourceQueries;
-    ISupplierQueries& supplierQueries;
-    IShipmentQueries& shipmentQueries;
-    IBatchQueries& batchQueries;
-    ISupplierReports& reports;
-};
-
-/**
- * @brief Constructs the desktop pages from their application ports.
- * @param ports References to the application interfaces used by the pages.
- * @return Prepared page widgets and their navigation refresh actions.
+/** Page factories borrow their application roles; those roles must outlive the pages.
+ * The returned page owns its widget until MainWindow adopts it.
  */
-std::vector<MainWindowPage> createMainWindowPages(const MainWindowPorts& ports);
+MainWindowPage makeResourcesPage(IResourceCatalog& catalog, IResourceQueries& queries);
+MainWindowPage makeInventoryPage(IStockMaintenance& stock, IResourceQueries& resources,
+                                 IBatchQueries& batches);
+MainWindowPage makeSupplierPage(ISupplierRegistry& suppliers, ISupplierQueries& queries);
+MainWindowPage makeReceivingPage(IReceiving& receiving, IResourceQueries& resources,
+                                 ISupplierQueries& suppliers, IShipmentQueries& shipments);
+MainWindowPage makeReportsPage(IResourceQueries& resources, ISupplierReports& reports);
 
 #endif

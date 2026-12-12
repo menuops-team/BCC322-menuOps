@@ -8,56 +8,33 @@
 #include "Supplier.h"
 #include "Shipment.h"
 
-/**
- * @copydoc BurgerFactory::createResource
- */
 Resource* BurgerFactory::createResource(int id, const std::string& name) {
-    return new Resource(id, name);
+    return Resource::restore(id, name).release();
 }
 
-/**
- * @copydoc BurgerFactory::createResourceValue
- */
 Resource BurgerFactory::createResourceValue(int id, const std::string& name) {
     return Resource(id, name);
 }
 
-/**
- * @copydoc BurgerFactory::copyResource
- */
 Resource* BurgerFactory::copyResource(const Resource& resource) {
-    return new Resource(resource);
+    return copyResourceOwned(resource).release();
 }
 
-/**
- * @copydoc BurgerFactory::copyResourceValue
- */
 Resource BurgerFactory::copyResourceValue(const Resource& resource) {
     return Resource(resource);
 }
 
-/**
- * @copydoc BurgerFactory::createSupplier
- */
 Supplier* BurgerFactory::createSupplier(int id, const std::string& name,
                                          const std::string& cnpj,
                                          const std::string& contact,
                                          const std::string& deliveryTerms) {
-    Supplier* supplier = new Supplier(id, name, cnpj, contact, deliveryTerms);
-    supplier->setActive(true);
-    return supplier;
+    return Supplier::restore(id, name, cnpj, contact, deliveryTerms, true).release();
 }
 
-/**
- * @copydoc BurgerFactory::copySupplier
- */
 Supplier* BurgerFactory::copySupplier(const Supplier& supplier) {
-    return new Supplier(supplier);
+    return copySupplierOwned(supplier).release();
 }
 
-/**
- * @copydoc BurgerFactory::createSupplierValue
- */
 Supplier BurgerFactory::createSupplierValue(int id, const std::string& name,
                                               const std::string& cnpj,
                                               const std::string& contact,
@@ -67,24 +44,15 @@ Supplier BurgerFactory::createSupplierValue(int id, const std::string& name,
     return supplier;
 }
 
-/**
- * @copydoc BurgerFactory::copySupplierValue
- */
 Supplier BurgerFactory::copySupplierValue(const Supplier& supplier) {
     return Supplier(supplier);
 }
 
-/**
- * @copydoc BurgerFactory::createShipment
- */
 Shipment* BurgerFactory::createShipment(int id, int supplierId,
                                          const Date& receiptDate) {
     return new Shipment(id, supplierId, receiptDate);
 }
 
-/**
- * @copydoc BurgerFactory::createShipmentDraft
- */
 Shipment BurgerFactory::createShipmentDraft(int id, int supplierId,
                                                const Date& receiptDate) {
     return Shipment(id, supplierId, receiptDate);
@@ -94,21 +62,34 @@ Shipment BurgerFactory::createShipmentDraft(int id, int supplierId,
  * @brief Implements copyShipment for BurgerFactory.
  */
 Shipment* BurgerFactory::copyShipment(int id, const Shipment& shipment) {
-    Shipment* copy = new Shipment(shipment);
-    copy->setId(id);
-    return copy;
+    return copyShipmentOwned(id, shipment).release();
 }
 
 /**
  * @brief Implements copyShipment for BurgerFactory.
  */
 Shipment* BurgerFactory::copyShipment(const Shipment& shipment) {
-    return new Shipment(shipment);
+    return copyShipmentOwned(shipment).release();
 }
 
-/**
- * @copydoc BurgerFactory::copyShipmentValue
- */
 Shipment BurgerFactory::copyShipmentValue(const Shipment& shipment) {
     return Shipment(shipment);
+}
+
+std::unique_ptr<Resource> BurgerFactory::copyResourceOwned(const Resource& resource) {
+    return std::unique_ptr<Resource>(new Resource(resource));
+}
+
+std::unique_ptr<Supplier> BurgerFactory::copySupplierOwned(const Supplier& supplier) {
+    return std::unique_ptr<Supplier>(new Supplier(supplier));
+}
+
+std::unique_ptr<Shipment> BurgerFactory::copyShipmentOwned(const Shipment& shipment) {
+    return std::unique_ptr<Shipment>(new Shipment(shipment));
+}
+
+std::unique_ptr<Shipment> BurgerFactory::copyShipmentOwned(int id, const Shipment& shipment) {
+    auto copy = copyShipmentOwned(shipment);
+    copy->setId(id);
+    return copy;
 }

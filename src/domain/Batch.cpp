@@ -32,71 +32,41 @@ Batch::Batch(int id, int resourceId, int shipmentId, double quantity, double pur
  */
 Batch::Batch(const Batch& other) : Handle<BatchBody>(other) {}
 
-/**
- * @copydoc Batch::operator=
- */
 Batch& Batch::operator=(const Batch& other) {
     Handle<BatchBody>::operator=(other);
     return *this;
 }
 
-/**
- * @copydoc Batch::~Batch
- */
 Batch::~Batch() = default;
 
-/**
- * @copydoc Batch::getId
- */
 int Batch::getId() const {
     return pImpl_->id;
 }
 
-/**
- * @copydoc Batch::getResourceId
- */
 int Batch::getResourceId() const {
     return pImpl_->resourceId;
 }
 
-/**
- * @copydoc Batch::getShipmentId
- */
 int Batch::getShipmentId() const {
     return pImpl_->shipmentId;
 }
 
-/**
- * @copydoc Batch::getQuantity
- */
 double Batch::getQuantity() const {
     return pImpl_->quantity;
 }
 
-/**
- * @copydoc Batch::getPurchasePrice
- */
 double Batch::getPurchasePrice() const {
     return pImpl_->purchasePrice;
 }
 
-/**
- * @copydoc Batch::getExpirationDate
- */
 const Date& Batch::getExpirationDate() const {
     return pImpl_->expirationDate;
 }
 
-/**
- * @copydoc Batch::getStatus
- */
 BatchStatus Batch::getStatus() const {
     return pImpl_->status;
 }
 
-/**
- * @copydoc Batch::isUsable
- */
 bool Batch::isUsable() const {
     return BatchPriority::isUsable(getQuantity(), getStatus());
 }
@@ -111,9 +81,6 @@ BatchStatus Batch::statusAt(const Date& today) const {
     return BatchStatus::AVAILABLE;
 }
 
-/**
- * @copydoc Batch::setId
- */
 void Batch::setId(int id) {
     makeUnique(pImpl_);
     if (id <= 0) {
@@ -122,9 +89,6 @@ void Batch::setId(int id) {
     pImpl_->id = id;
 }
 
-/**
- * @copydoc Batch::setResourceId
- */
 void Batch::setResourceId(int resourceId) {
     makeUnique(pImpl_);
     if (resourceId <= 0) {
@@ -133,9 +97,6 @@ void Batch::setResourceId(int resourceId) {
     pImpl_->resourceId = resourceId;
 }
 
-/**
- * @copydoc Batch::setShipmentId
- */
 void Batch::setShipmentId(int shipmentId) {
     makeUnique(pImpl_);
     if (shipmentId <= 0) {
@@ -144,9 +105,6 @@ void Batch::setShipmentId(int shipmentId) {
     pImpl_->shipmentId = shipmentId;
 }
 
-/**
- * @copydoc Batch::setQuantity
- */
 void Batch::setQuantity(double quantity) {
     makeUnique(pImpl_);
     if (!isfinite(quantity) || quantity <= 0.0) {
@@ -155,9 +113,6 @@ void Batch::setQuantity(double quantity) {
     pImpl_->quantity = quantity;
 }
 
-/**
- * @copydoc Batch::setPurchasePrice
- */
 void Batch::setPurchasePrice(double price) {
     makeUnique(pImpl_);
     if (!isfinite(price) || price < 0.0) {
@@ -166,9 +121,6 @@ void Batch::setPurchasePrice(double price) {
     pImpl_->purchasePrice = price;
 }
 
-/**
- * @copydoc Batch::setExpirationDate
- */
 void Batch::setExpirationDate(const Date& date) {
     makeUnique(pImpl_);
     if (!date.isValid()) {
@@ -177,9 +129,6 @@ void Batch::setExpirationDate(const Date& date) {
     pImpl_->expirationDate = date;
 }
 
-/**
- * @copydoc Batch::setStatus
- */
 void Batch::setStatus(BatchStatus status) {
     makeUnique(pImpl_);
     switch (status) {

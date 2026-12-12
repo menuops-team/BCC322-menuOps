@@ -30,35 +30,24 @@ Inventory::Inventory(const Inventory& other) : Inventory() {
     pImpl_->batches = other.pImpl_->batches;
 }
 
-/**
- * @copydoc Inventory::operator=
- */
 Inventory& Inventory::operator=(const Inventory& other) {
     Inventory copy(other);
     std::swap(pImpl_, copy.pImpl_);
     return *this;
 }
 
-/**
- * @copydoc Inventory::~Inventory
- */
 Inventory::~Inventory() = default;
 
-/**
- * @copydoc Inventory::addBatch
- */
 void Inventory::addBatch(const Batch& batch) {
     pImpl_->batches.push_back(batch);
 }
 
-/** @copydoc Inventory::addBatches */
 void Inventory::addBatches(const std::vector<Batch>& batches) {
     auto replacement = pImpl_->batches;
     replacement.insert(replacement.end(), batches.begin(), batches.end());
     pImpl_->batches.swap(replacement);
 }
 
-/** @copydoc Inventory::updateBatchStatuses */
 void Inventory::updateBatchStatuses(const std::vector<Batch>& batches) {
     auto replacement = pImpl_->batches;
     std::unordered_map<int, Batch*> byId;
@@ -74,9 +63,6 @@ void Inventory::updateBatchStatuses(const std::vector<Batch>& batches) {
     pImpl_->batches.swap(replacement);
 }
 
-/**
- * @copydoc Inventory::removeBatch
- */
 bool Inventory::removeBatch(int index) {
     if (index < 0 || index >= (int) pImpl_->batches.size()) {
         return false;
@@ -95,23 +81,14 @@ const vector<Batch>& Inventory::getBatches() const {
     return pImpl_->batches;
 }
 
-/**
- * @copydoc Inventory::getBatchCount
- */
 int Inventory::getBatchCount() const {
     return pImpl_->batches.size();
 }
 
-/**
- * @copydoc Inventory::isEmpty
- */
 bool Inventory::isEmpty() const {
     return pImpl_->batches.empty();
 }
 
-/**
- * @copydoc Inventory::clear
- */
 void Inventory::clear() {
     pImpl_->batches.clear();
 }

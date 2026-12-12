@@ -1,4 +1,7 @@
-#include "ResourceBatchService.h"
+#include "ReceivingService.h"
+#include "ResourceCatalogService.h"
+#include "StockMaintenanceService.h"
+#include "SupplierRegistryService.h"
 #include "ResourceBatchQueryService.h"
 #include "SqliteInventoryRepository.h"
 #include "MainWindow.h"
@@ -10,6 +13,8 @@
 #include <QStandardPaths>
 #include <exception>
 #include <stdexcept>
+#include <utility>
+#include <vector>
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
@@ -23,10 +28,18 @@ int main(int argc, char* argv[]) {
 
         const QString databasePath = QDir(dataPath).filePath(QStringLiteral("menuops.sqlite3"));
         SqliteInventoryRepository repository(databasePath.toStdString());
-        ResourceBatchService commands(repository);
+        ResourceCatalogService catalog(repository);
+        SupplierRegistryService suppliers(repository);
+        ReceivingService receiving(repository);
+        StockMaintenanceService stock(repository);
         ResourceBatchQueryService queries(repository);
-        MainWindow window(createMainWindowPages(
-            {commands, commands, commands, commands, queries, queries, queries, queries, queries}));
+        std::vector<MainWindowPage> pages;
+        pages.push_back(makeResourcesPage(catalog, queries));
+        pages.push_back(makeInventoryPage(stock, queries, queries));
+        pages.push_back(makeSupplierPage(suppliers, queries));
+        pages.push_back(makeReceivingPage(receiving, queries, queries, queries));
+        pages.push_back(makeReportsPage(queries, queries));
+        MainWindow window(std::move(pages));
         window.show();
 
         return app.exec();

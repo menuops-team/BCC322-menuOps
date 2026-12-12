@@ -16,22 +16,9 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
-#include <unordered_map>
+#include <utility>
 
 namespace {
-
-/** @brief Allocates the next positive identifier after all objects currently stored. */
-template <typename T>
-int nextId(const std::vector<T*>& objects) {
-    int largest = 0;
-    for (const T* object : objects) {
-        if (object != nullptr) largest = std::max(largest, object->getId());
-    }
-    if (largest == std::numeric_limits<int>::max()) {
-        throw std::runtime_error("No identifiers available.");
-    }
-    return largest + 1;
-}
 
 /** @brief Builds the read projection for a resource entity. */
 ResourceView viewOf(const Resource& resource) {
@@ -52,50 +39,34 @@ ShipmentView viewOf(const Shipment& shipment) {
 
 } // namespace
 
-/**
- * @copydoc InMemoryInventoryRepository::InMemoryInventoryRepository
- */
 InMemoryInventoryRepository::InMemoryInventoryRepository(BurgerStore& store) : store_(store) {}
 
 int InMemoryInventoryRepository::insertResource(const Resource& resource) {
     const auto name = resource.getName();
-    const auto& resources = store_.getResources();
-    for (const Resource* existing : resources) {
-        if (existing->hasName(name)) throw std::runtime_error("Resource already exists.");
-    }
-    const int id = nextId(resources);
+    if (store_.hasResourceNamed(name)) throw std::runtime_error("Resource already exists.");
+    const int id = store_.nextResourceId();
     auto saved = Resource::restore(id, name);
-    store_.addResource(saved.get());
-    saved.release();
+    store_.addResource(std::move(saved));
     return id;
 }
 
 std::unique_ptr<Resource> InMemoryInventoryRepository::findResource(int resourceId) const {
     const Resource* resource = store_.searchResource(resourceId);
-    return resource ? std::unique_ptr<Resource>(BurgerFactory::copyResource(*resource)) : nullptr;
+    return resource ? BurgerFactory::copyResourceOwned(*resource) : nullptr;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::getResources
- */
 std::vector<ResourceView> InMemoryInventoryRepository::getResources() const {
     std::vector<ResourceView> result;
-    for (const Resource* resource : store_.getResources()) result.push_back(viewOf(*resource));
+    store_.forEachResource([&result](const Resource& resource) { result.push_back(viewOf(resource)); });
     return result;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::setShelfLife
- */
 bool InMemoryInventoryRepository::setShelfLife(int resourceId, int days) {
     if (store_.searchResource(resourceId) == nullptr) return false;
     store_.getShelfLifeTable().setShelfLife(resourceId, days);
     return true;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::findShelfLife
- */
 std::optional<int> InMemoryInventoryRepository::findShelfLife(int resourceId) const {
     const ShelfLifeTable& table = store_.getShelfLifeTable();
     if (store_.searchResource(resourceId) == nullptr || !table.containsResource(resourceId)) {
@@ -106,35 +77,25 @@ std::optional<int> InMemoryInventoryRepository::findShelfLife(int resourceId) co
 
 int InMemoryInventoryRepository::insertSupplier(const Supplier& supplier) {
     const auto cnpj = supplier.getCnpj();
-    const auto& suppliers = store_.getSuppliers();
-    for (const Supplier* existing : suppliers) {
-        if (existing->getCnpj() == cnpj) throw std::runtime_error("Supplier already exists.");
-    }
-    const int id = nextId(suppliers);
+    if (store_.hasSupplierCnpj(cnpj)) throw std::runtime_error("Supplier already exists.");
+    const int id = store_.nextSupplierId();
     auto saved = Supplier::restore(id, supplier.getName(), cnpj, supplier.getContact(),
                                    supplier.getDeliveryTerms(), supplier.isActive());
-    store_.addSupplier(saved.get());
-    saved.release();
+    store_.addSupplier(std::move(saved));
     return id;
 }
 
 std::unique_ptr<Supplier> InMemoryInventoryRepository::findSupplier(int supplierId) const {
     const Supplier* supplier = store_.searchSupplier(supplierId);
-    return supplier ? std::unique_ptr<Supplier>(BurgerFactory::copySupplier(*supplier)) : nullptr;
+    return supplier ? BurgerFactory::copySupplierOwned(*supplier) : nullptr;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::getSuppliers
- */
 std::vector<SupplierView> InMemoryInventoryRepository::getSuppliers() const {
     std::vector<SupplierView> result;
-    for (const Supplier* supplier : store_.getSuppliers()) result.push_back(viewOf(*supplier));
+    store_.forEachSupplier([&result](const Supplier& supplier) { result.push_back(viewOf(supplier)); });
     return result;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::insertShipment
- */
 int InMemoryInventoryRepository::insertShipment(const Shipment& shipment) {
     if (store_.searchSupplier(shipment.getSupplierId()) == nullptr) {
         throw std::runtime_error("Supplier not found.");
@@ -143,27 +104,19 @@ int InMemoryInventoryRepository::insertShipment(const Shipment& shipment) {
         if (store_.searchResource(resourceId) == nullptr) throw std::runtime_error("Resource not found.");
         if (!std::isfinite(quantity) || quantity <= 0.0) throw std::runtime_error("Invalid shipment items.");
     }
-    const int id = nextId(store_.getShipments());
-    std::unique_ptr<Shipment> saved(BurgerFactory::copyShipment(id, shipment));
-    store_.addShipment(saved.get());
-    saved.release();
+    const int id = store_.nextShipmentId();
+    store_.addShipment(BurgerFactory::copyShipmentOwned(id, shipment));
     return id;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::findShipment
- */
 std::unique_ptr<Shipment> InMemoryInventoryRepository::findShipment(int shipmentId) const {
     const Shipment* shipment = store_.searchShipment(shipmentId);
-    return shipment ? std::unique_ptr<Shipment>(BurgerFactory::copyShipment(*shipment)) : nullptr;
+    return shipment ? BurgerFactory::copyShipmentOwned(*shipment) : nullptr;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::getShipments
- */
 std::vector<ShipmentView> InMemoryInventoryRepository::getShipments() const {
     std::vector<ShipmentView> result;
-    for (const Shipment* shipment : store_.getShipments()) result.push_back(viewOf(*shipment));
+    store_.forEachShipment([&result](const Shipment& shipment) { result.push_back(viewOf(shipment)); });
     return result;
 }
 
@@ -178,9 +131,6 @@ bool InMemoryInventoryRepository::saveShipmentAcceptance(const Shipment& shipmen
     return true;
 }
 
-/**
- * @copydoc InMemoryInventoryRepository::hasBatchesForShipment
- */
 bool InMemoryInventoryRepository::hasBatchesForShipment(int shipmentId) const {
     const auto& batches = store_.getInventory().getBatches();
     return std::any_of(batches.begin(), batches.end(), [shipmentId](const Batch& batch) {
@@ -240,7 +190,6 @@ std::vector<Batch> InMemoryInventoryRepository::getBatchEntities() const {
 }
 
 /**
- * @copydoc InMemoryInventoryRepository::saveBatchStatuses
  * @details Applies updates to a copied batch collection and replaces the stored
  * collection only after every requested batch identifier is found.
  */

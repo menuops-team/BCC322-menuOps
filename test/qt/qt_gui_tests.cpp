@@ -33,6 +33,7 @@
 #include <QListWidgetItem>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QPointer>
 #include <QStackedWidget>
 #include <QTabWidget>
 #include <QTableView>
@@ -40,6 +41,8 @@
 #include <QTimer>
 #include <QtTest>
 #include <optional>
+#include <stdexcept>
+#include <utility>
 
 namespace {
 struct ResourcePorts final : IResourceCatalog, IResourceQueries {
@@ -50,6 +53,12 @@ struct ResourcePorts final : IResourceCatalog, IResourceQueries {
         return id;
     }
     std::vector<ResourceView> getResources() const override { return resources; }
+};
+
+struct ThrowingResourceQueries final : IResourceQueries {
+    std::vector<ResourceView> getResources() const override {
+        throw std::runtime_error("resource lookup failed");
+    }
 };
 
 struct SupplierPorts final : ISupplierRegistry, ISupplierQueries {
@@ -133,14 +142,57 @@ class QtGuiInteractionTests final : public QObject {
     Q_OBJECT
 
 private slots:
+    void preparedPagesAreDestroyedWhenCompositionThrows() {
+        QPointer<QWidget> page;
+        try {
+            std::vector<MainWindowPage> prepared;
+            auto custom = std::make_unique<QWidget>();
+            page = custom.get();
+            prepared.push_back({QStringLiteral("Personalizada"), std::move(custom), {}});
+            ResourcePorts catalog;
+            ThrowingResourceQueries queries;
+            prepared.push_back(makeResourcesPage(catalog, queries));
+            QFAIL("Expected page construction to throw");
+        } catch (const std::runtime_error&) {
+        }
+        QVERIFY(page.isNull());
+    }
+
+    void customPageIsAdoptedAndRefreshed() {
+        QPointer<QWidget> page;
+        int refreshCount = 0;
+        {
+            std::vector<MainWindowPage> prepared;
+            auto custom = std::make_unique<QWidget>();
+            page = custom.get();
+            prepared.push_back({QStringLiteral("Personalizada"), std::move(custom),
+                                [&refreshCount]() { ++refreshCount; }});
+            MainWindow window(std::move(prepared));
+            auto* navigation = window.findChild<QListWidget*>();
+            QVERIFY(navigation != nullptr);
+            const auto items = navigation->findItems(QStringLiteral("Personalizada"), Qt::MatchExactly);
+            QCOMPARE(items.size(), 1);
+            navigation->setCurrentItem(items.front());
+            QCOMPARE(refreshCount, 1);
+            QVERIFY(!page.isNull());
+            QVERIFY(page->parent() != nullptr);
+        }
+        QVERIFY(page.isNull());
+    }
+
     /** @brief Registers a resource through the main window and checks the displayed result. */
     void registerResourceThroughMainWindow() {
         BurgerStore burger;
         InMemoryInventoryRepository repository(burger);
         ResourceBatchService commands(repository);
         ResourceBatchQueryService queries(repository);
-        MainWindow window(createMainWindowPages(
-            {commands, commands, commands, commands, queries, queries, queries, queries, queries}));
+        std::vector<MainWindowPage> pages;
+        pages.push_back(makeResourcesPage(commands, queries));
+        pages.push_back(makeInventoryPage(commands, queries, queries));
+        pages.push_back(makeSupplierPage(commands, queries));
+        pages.push_back(makeReceivingPage(commands, queries, queries, queries));
+        pages.push_back(makeReportsPage(queries, queries));
+        MainWindow window(std::move(pages));
         window.show();
 
         QListWidget* navigation = window.findChild<QListWidget*>();
@@ -207,8 +259,13 @@ private slots:
         ShipmentQueries shipments;
         BatchQueries batches;
         SupplierReports reports;
-        MainWindow window(createMainWindowPages(
-            {resources, suppliers, receiving, stock, resources, suppliers, shipments, batches, reports}));
+        std::vector<MainWindowPage> prepared;
+        prepared.push_back(makeResourcesPage(resources, resources));
+        prepared.push_back(makeInventoryPage(stock, resources, batches));
+        prepared.push_back(makeSupplierPage(suppliers, suppliers));
+        prepared.push_back(makeReceivingPage(receiving, resources, suppliers, shipments));
+        prepared.push_back(makeReportsPage(resources, reports));
+        MainWindow window(std::move(prepared));
 
         auto* navigation = window.findChild<QListWidget*>();
         QVERIFY(navigation != nullptr);
@@ -254,8 +311,13 @@ private slots:
         ShipmentQueries shipments;
         BatchQueries batches;
         SupplierReports reports;
-        MainWindow window(createMainWindowPages(
-            {resources, suppliers, receiving, stock, resources, suppliers, shipments, batches, reports}));
+        std::vector<MainWindowPage> prepared;
+        prepared.push_back(makeResourcesPage(resources, resources));
+        prepared.push_back(makeInventoryPage(stock, resources, batches));
+        prepared.push_back(makeSupplierPage(suppliers, suppliers));
+        prepared.push_back(makeReceivingPage(receiving, resources, suppliers, shipments));
+        prepared.push_back(makeReportsPage(resources, reports));
+        MainWindow window(std::move(prepared));
 
         auto* navigation = window.findChild<QListWidget*>();
         QVERIFY(navigation != nullptr);

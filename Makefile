@@ -2,8 +2,8 @@ CMAKE ?= cmake
 BUILD_DIR ?= build
 
 # Framework sources contain no Qt dependencies.
-SRC = $(wildcard src/domain/*.cpp src/application/*.cpp) src/persistence/InMemoryInventoryRepository.cpp
-TEST_SRC = $(SRC)
+SRC = $(wildcard src/domain/*.cpp src/application/*.cpp)
+TEST_SRC = $(SRC) src/persistence/InMemoryInventoryRepository.cpp
 
 UNIT_SRC = $(wildcard test/unit/*.cpp)
 FUNC_SRC = $(wildcard test/func/*.cpp)
@@ -16,7 +16,7 @@ run: build
 	./$(BUILD_DIR)/menuops
 
 build_unit:
-	g++ $(UNIT_SRC) $(TEST_SRC) -Wall -std=c++17 -Iinclude -Isrc -o bin/unit_testes
+	g++ $(UNIT_SRC) $(TEST_SRC) -Wall -std=c++17 -pthread -Iinclude -Isrc -o bin/unit_testes
 
 run_unit: build_unit
 	./bin/unit_testes
@@ -57,7 +57,8 @@ build_dll_app: build
 
 .PHONY: docs build run build_unit run_unit build_func run_func run_db build_qt_test run_qt_test build_dll_app build_o build_a build_so build_dll clean
 docs:
-	doxygen Doxyfile
+	@(cat Doxyfile; if command -v dot >/dev/null 2>&1; then \
+		printf "\nHAVE_DOT = YES\n"; else printf "\nHAVE_DOT = NO\n"; fi) | doxygen -
 
 clean:
 	rm -f bin/*.o bin/*.a bin/*.so bin/*.dll bin/*.exe bin/app bin/unit_testes bin/func_testes *.o

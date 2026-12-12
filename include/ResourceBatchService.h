@@ -2,6 +2,10 @@
 #define RESOURCE_BATCH_SERVICE_H
 
 #include "IResourceBatchService.h"
+#include "ResourceCatalogService.h"
+#include "SupplierRegistryService.h"
+#include "ReceivingService.h"
+#include "StockMaintenanceService.h"
 
 class IInventoryRepository;
 
@@ -26,9 +30,10 @@ public:
     void reevaluateBatchStatus(const DateInput& today) override;
 
 private:
-    void requireActiveSupplier(int supplierId) const;
-
-    IInventoryRepository& repository_;
+    ResourceCatalogService catalog_;
+    SupplierRegistryService suppliers_;
+    ReceivingService receiving_;
+    StockMaintenanceService stock_;
 };
 
 #endif

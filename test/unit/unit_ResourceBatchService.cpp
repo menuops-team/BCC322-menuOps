@@ -18,6 +18,8 @@
 #include "Date.h"
 #include "DateInput.h"
 #include "InMemoryInventoryRepository.h"
+#include "IResourceCatalogRepository.h"
+#include "ResourceCatalogService.h"
 #include "OpenBatchesResult.h"
 #include "ResourceBatchQueryService.h"
 #include "ResourceBatchService.h"
@@ -27,6 +29,16 @@
 using namespace std;
 
 namespace {
+
+struct CatalogOnlyRepository final : IResourceCatalogRepository {
+    int calls = 0;
+    string name;
+    int insertResource(const Resource& resource) override {
+        ++calls;
+        name = resource.getName();
+        return 42;
+    }
+};
 
 struct Fixture {
     BurgerStore store;
@@ -446,6 +458,13 @@ void UnitResourceBatchServiceTests::unit_ResourceBatchService_inMemoryRepository
 }
 
 void run_unit_test_ResourceBatchService() {
+    CatalogOnlyRepository repository;
+    ResourceCatalogService catalog(repository);
+    assert(catalog.createResource("Carne") == 42);
+    assert(repository.calls == 1 && repository.name == "Carne");
+    assert(throwsRuntimeError([&] { catalog.createResource(""); }));
+    assert(repository.calls == 1);
+
     UnitResourceBatchServiceTests::unit_ResourceBatchService_constructor();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_destructor();
     UnitResourceBatchServiceTests::unit_ResourceBatchService_createResource();

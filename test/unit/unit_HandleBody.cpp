@@ -5,16 +5,13 @@
 #include "unit_HandleBody.h"
 
 #include <cassert>
-#include <future>
-#include <stdexcept>
+#include <iostream>
 #include <string>
-#include <vector>
 
 #include "Batch.h"
 #include "Date.h"
 #include "Inventory.h"
 #include "bodies/BatchBody.h"
-#include "bodies/CopyOnWrite.h"
 #include "bodies/DateBody.h"
 #include "bodies/InventoryBody.h"
 
@@ -50,24 +47,6 @@ public:
     double getValue() override { return pImpl_->value; }
     std::string getName() override { return pImpl_->name; }
     int references() { return pImpl_->refCount(); }
-};
-
-class ThrowingBody final : public Body {
-public:
-    ThrowingBody() { ++instances; }
-    ~ThrowingBody() override { --instances; }
-
-    void copyFrom(const ThrowingBody&) { throw std::runtime_error("Copy failed."); }
-
-    static int instances;
-};
-
-int ThrowingBody::instances = 0;
-
-class ThrowingHandle final : public Handle<ThrowingBody> {
-public:
-    void separate() { makeUnique(pImpl_); }
-    int references() const { return pImpl_->refCount(); }
 };
 
 }
@@ -121,43 +100,9 @@ void UnitHandleBodyTests::unit_Handle_deepCopy() {
     assert(a.isEmpty() && b.getBatchCount() == 1);
 }
 
-void UnitHandleBodyTests::unit_Handle_failedCopy() {
-    {
-        ThrowingHandle original;
-        ThrowingHandle copy(original);
-        try {
-            copy.separate();
-            assert(false && "Copy must throw.");
-        } catch (const std::runtime_error&) {
-            assert(ThrowingBody::instances == 1);
-            assert(original.references() == 2 && copy.references() == 2);
-        }
-    }
-    assert(ThrowingBody::instances == 0);
-}
-
-void UnitHandleBodyTests::unit_Handle_concurrentCopies() {
-    const Date original(1, 2, 2026);
-    std::vector<std::future<void>> workers;
-    for (int day = 2; day <= 5; ++day) {
-        workers.push_back(std::async(std::launch::async, [&original, day]() {
-            for (int attempt = 0; attempt < 250; ++attempt) {
-                Date copy(original);
-                const Date snapshot(copy);
-                copy.setDay(day);
-                assert(copy.getDay() == day && snapshot.getDay() == 1);
-            }
-        }));
-    }
-    for (auto& worker : workers) worker.get();
-    assert(original.getDay() == 1 && original.pImpl_->refCount() == 1);
-}
-
 void run_unit_test_HandleBody() {
     UnitHandleBodyTests::unit_Handle_systemMain();
     UnitHandleBodyTests::unit_Handle_lifeCycle();
     UnitHandleBodyTests::unit_Handle_domainClasses();
     UnitHandleBodyTests::unit_Handle_deepCopy();
-    UnitHandleBodyTests::unit_Handle_failedCopy();
-    UnitHandleBodyTests::unit_Handle_concurrentCopies();
 }

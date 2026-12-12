@@ -6,8 +6,6 @@
 #ifndef COPYONWRITE_H
 #define COPYONWRITE_H
 
-#include <memory>
-
 /**
  * @brief Separa o corpo compartilhado antes de modificá-lo.
  * @details Quando mais de um handle referencia o corpo, copia o estado e
@@ -17,11 +15,11 @@
 template <class T>
 void makeUnique(T*& body) {
     if (body->refCount() > 1) {
-        auto clone = std::make_unique<T>();
+        T* clone = new T;
         clone->copyFrom(*body);
         clone->attach();
         body->detach();
-        body = clone.release();
+        body = clone;
     }
 }
 

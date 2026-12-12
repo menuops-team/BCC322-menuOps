@@ -22,6 +22,7 @@ class Inventory : public Handle<InventoryBody> {
 private:
 
 public:
+    /** @brief Constructs an empty inventory. */
     Inventory();
 
     /**
@@ -55,17 +56,28 @@ public:
     void addBatch(const Batch& batch);
 
     /**
+     * @brief Adds multiple batches atomically.
+     * @param batches Batches to append, in order.
+     * @details Builds a replacement collection and swaps it into the inventory
+     * only after all copies and insertions succeed.
+     */
+    void addBatches(const std::vector<Batch>& batches);
+
+    /**
+     * @brief Updates statuses for batches identified by their IDs, atomically.
+     * @param batches Batches providing the IDs and replacement statuses.
+     * @details Applies every status to a copy and swaps it into the inventory
+     * only if every supplied ID exists.
+     * @throws std::runtime_error if any ID is absent from the inventory.
+     */
+    void updateBatchStatuses(const std::vector<Batch>& batches);
+
+    /**
      * @brief Removes a batch by position.
      * @param index Zero-based index of the batch to remove.
      * @return true if the batch was removed, false otherwise.
      */
     bool removeBatch(int index);
-
-    /**
-     * @brief Returns the mutable batch collection.
-     * @return Reference to the vector of batches.
-     */
-    std::vector<Batch>& getBatches();
 
     /**
      * @brief Returns the read-only batch collection.

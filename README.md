@@ -51,7 +51,7 @@ cmake -S . -B build-core -DMENUOPS_BUILD_DESKTOP=OFF
 cmake --build build-core --target LN
 ```
 
-O código está separado em `src/presentation/qt/`, `src/domain/`, `src/application/` e `src/persistence/`. `app/main.cpp` compõe os serviços e injeta as portas de comando e consulta na janela. A interface permite cadastrar recursos e fornecedores, registrar e conferir remessas, configurar validades e consultar/priorizar lotes. Em Recebimentos, informe o preço de compra por unidade declarada de cada item. O SQLite guarda esse preço na remessa e no lote aberto a partir do item. Itens de remessas gravadas antes desse campo recebem o valor inicial zero. O aplicativo cria `menuops.sqlite3` na pasta local de dados do MenuOps (normalmente `~/.local/share/MenuOps/` no Linux) e garante as tabelas do [esquema inicial](db/migrations/001_create_schema.sql) ao abrir o banco. A Visão geral permanece como espaço reservado.
+O código está separado em `src/presentation/qt/`, `src/domain/`, `src/application/` e `src/persistence/`. `app/main.cpp` compõe os serviços e injeta as portas de comando e consulta na janela. A interface permite cadastrar recursos e fornecedores, registrar e conferir remessas, configurar validades e consultar/priorizar lotes. A ordenação da prioridade é uma política injetável por `IBatchOrderingPolicy`: o aplicativo padrão usa FEFO, e uma implementação que integre o framework pode fornecer qualquer critério, desde que seu comparador satisfaça os requisitos de ordenação de `std::sort`. A página Relatórios apresenta desempenho e taxa de aceitação por fornecedor, ranking por valor comprado e comparação de preços por recurso, com destaque para o fornecedor mais barato. Em Recebimentos, informe o preço de compra por unidade declarada de cada item. O SQLite guarda esse preço na remessa e no lote aberto a partir do item. Itens de remessas gravadas antes desse campo recebem o valor inicial zero. O aplicativo cria `menuops.sqlite3` na pasta local de dados do MenuOps (normalmente `~/.local/share/MenuOps/` no Linux) e garante as tabelas do [esquema inicial](db/migrations/001_create_schema.sql) ao abrir o banco. A Visão geral permanece como espaço reservado.
 
 ## Exemplo de uso
 
@@ -105,6 +105,21 @@ O GitLab gera a documentação apenas nos pipelines de merge requests com destin
 Para gerar o HTML localmente, rode `make docs` com o Doxygen 1.18 e o Graphviz no `PATH`.
 
 ## Histórico de lançamentos
+
+- **0.6.0 — Sprint 9**
+
+  - Aplicação dos patterns Parameter Object e Adapter, incluindo a adaptação do `BurgerStore`.
+  - Refatoração do estoque para separar comandos e consultas, encapsular os lotes em `Inventory` e centralizar as regras de abertura de remessas no domínio.
+  - Aprimoramento da interface gráfica com novas funcionalidades e testes de interação.
+  - Adição de testes de contrato para os repositórios e documentação de testes, implementações e cabeçalhos.
+  - Implementação do segundo corte de funcionalidades.
+
+- **0.5.0 — Sprint 8**
+
+  - Aplicação do padrão Handle/Body às classes concretas, separando a interface pública do estado interno.
+  - Uso de cópia sob escrita para preservar o estado das outras instâncias quando um objeto é alterado.
+  - Adição de testes unitários para o ciclo de vida e a cópia de objetos com Handle/Body.
+  - Padronização de `build/` para a compilação local e os artefatos do CI.
 
 - **0.4.0 — Sprint 7**
 

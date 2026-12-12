@@ -1,10 +1,17 @@
+/**
+ * @file ReceivingPage.h
+ * @brief Implements the Qt presentation component for Receiving.
+ */
+
 #ifndef MENUOPS_RECEIVING_PAGE_H
 #define MENUOPS_RECEIVING_PAGE_H
 
 #include <QWidget>
 
-class IResourceBatchService;
-class IResourceBatchQueries;
+class IReceiving;
+class IResourceQueries;
+class ISupplierQueries;
+class IShipmentQueries;
 class QComboBox;
 class QDateEdit;
 class QStandardItemModel;
@@ -12,15 +19,18 @@ class QTableWidget;
 
 class ReceivingPage final : public QWidget {
 public:
-    ReceivingPage(IResourceBatchService& commands, IResourceBatchQueries& queries,
+    ReceivingPage(IReceiving& commands, IResourceQueries& resourceQueries,
+                  ISupplierQueries& supplierQueries, IShipmentQueries& shipmentQueries,
                   QWidget* parent = nullptr);
 
 public:
     void refresh();
 
 private:
-    IResourceBatchService& commands_;
-    IResourceBatchQueries& queries_;
+    IReceiving& commands_;
+    IResourceQueries& resourceQueries_;
+    ISupplierQueries& supplierQueries_;
+    IShipmentQueries& shipmentQueries_;
     QComboBox* supplierSelector_;
     QDateEdit* receiptDate_;
     QTableWidget* declaredItems_;

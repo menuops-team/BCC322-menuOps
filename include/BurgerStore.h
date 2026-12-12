@@ -7,6 +7,9 @@
 #ifndef BURGERSTORE_H
 #define BURGERSTORE_H
 
+#include <functional>
+#include <memory>
+#include <string>
 #include <vector>
 #include "ShelfLifeTable.h"
 #include "Inventory.h"
@@ -83,6 +86,31 @@ public:
      * @param shipment Shipment pointer to store.
      */
     void addShipment(Shipment* shipment);
+
+    /** Adds a resource and consumes ownership even if insertion throws. */
+    void addResource(std::unique_ptr<Resource> resource);
+    /** Adds a supplier and consumes ownership even if insertion throws. */
+    void addSupplier(std::unique_ptr<Supplier> supplier);
+    /** Adds a shipment and consumes ownership even if insertion throws. */
+    void addShipment(std::unique_ptr<Shipment> shipment);
+
+    /** Checks whether a resource already has the supplied name. */
+    bool hasResourceNamed(const std::string& name) const;
+    /** Checks whether the supplier registration number is already in use. */
+    bool hasSupplierCnpj(const std::string& cnpj) const;
+    /** Returns the next resource identifier, or throws when identifiers are exhausted. */
+    int nextResourceId() const;
+    /** Returns the next supplier identifier, or throws when identifiers are exhausted. */
+    int nextSupplierId() const;
+    /** Returns the next shipment identifier, or throws when identifiers are exhausted. */
+    int nextShipmentId() const;
+
+    /** Visits borrowed resources in insertion order. The callback must leave the collection intact. */
+    void forEachResource(const std::function<void(const Resource&)>& visit) const;
+    /** Visits borrowed suppliers in insertion order. The callback must leave the collection intact. */
+    void forEachSupplier(const std::function<void(const Supplier&)>& visit) const;
+    /** Visits borrowed shipments in insertion order. The callback must leave the collection intact. */
+    void forEachShipment(const std::function<void(const Shipment&)>& visit) const;
 
     /**
      * @brief Searches for a resource by identifier.

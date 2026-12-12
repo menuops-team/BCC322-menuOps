@@ -1,3 +1,8 @@
+/**
+ * @file BatchBody.h
+ * @brief Declares the private state for Batch.
+ */
+
 #ifndef BATCHBODY_H
 #define BATCHBODY_H
 
@@ -5,15 +10,17 @@
 #include "BatchStatus.h"
 #include "Date.h"
 
+/** @brief Private state shared by handles to one inventory batch. */
 struct BatchBody : public Body {
-    int id;
-    int resourceId;
-    int shipmentId;
-    double quantity;
-    double purchasePrice;
-    Date expirationDate{1, 1, 2000};
-    BatchStatus status;
+    int id; ///< Batch identifier.
+    int resourceId; ///< Identifier of the resource in this batch.
+    int shipmentId; ///< Identifier of the shipment that created the batch.
+    double quantity; ///< Remaining resource quantity.
+    double purchasePrice; ///< Purchase price per unit.
+    Date expirationDate{1, 1, 2000}; ///< Expiration date; replaced during valid construction.
+    BatchStatus status; ///< Current inventory status.
 
+    /** @brief Copies every batch field from another body. */
     void copyFrom(const BatchBody& other) {
         id = other.id;
         resourceId = other.resourceId;

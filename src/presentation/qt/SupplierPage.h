@@ -1,23 +1,28 @@
+/**
+ * @file SupplierPage.h
+ * @brief Implements the Qt presentation component for Supplier.
+ */
+
 #ifndef MENUOPS_SUPPLIER_PAGE_H
 #define MENUOPS_SUPPLIER_PAGE_H
 
 #include <QWidget>
 
-class IResourceBatchService;
-class IResourceBatchQueries;
+class ISupplierRegistry;
+class ISupplierQueries;
 class QStandardItemModel;
 
 class SupplierPage final : public QWidget {
 public:
-    SupplierPage(IResourceBatchService& commands, IResourceBatchQueries& queries,
+    SupplierPage(ISupplierRegistry& commands, ISupplierQueries& queries,
                  QWidget* parent = nullptr);
 
 public:
     void refresh();
 
 private:
-    IResourceBatchService& commands_;
-    IResourceBatchQueries& queries_;
+    ISupplierRegistry& commands_;
+    ISupplierQueries& queries_;
     QStandardItemModel* model_;
 
     void refreshSuppliers();

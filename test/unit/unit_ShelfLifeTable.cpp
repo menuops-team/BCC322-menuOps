@@ -17,7 +17,6 @@
 #include "bodies/CopyOnWrite.h"
 #include "bodies/InventoryBody.h"
 #include "bodies/BurgerStoreBody.h"
-#include "bodies/ResourceBatchServiceBody.h"
 
 
 void UnitShelfLifeTableTests::unit_ShelfLifeTable_constructor() {

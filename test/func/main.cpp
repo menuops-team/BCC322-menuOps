@@ -21,5 +21,15 @@ int main() {
     testA3_shipmentWeightMismatch();
     testA4_openBatchesOfUnacceptedShipment();
     testA8_expiredBatchNotListed();
+    testP7_supplierPerformanceReport();
+    testA12_supplierWithoutShipmentsInPerformanceReport();
+    testP8_rankSuppliersByPurchasedValue();
+    testA13_supplierRankingTieBreaksById();
+    testP9_compareResourcePricesBySupplier();
+    testA14_compareResourcePricesIgnoresZeroPrice();
+    testP10_findCheapestSupplierForResource();
+    testA15_findCheapestSupplierWithoutValidPrice();
+    testP11_shipmentAcceptanceRates();
+    testA16_supplierWithoutShipmentsHasZeroAcceptanceRate();
     return 0;
 }

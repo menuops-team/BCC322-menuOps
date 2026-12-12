@@ -39,7 +39,7 @@ documentation:
     - apt-get update
     - apt-get install -y --no-install-recommends doxygen graphviz make
   script:
-    - make docs
+    - (cat Doxyfile; printf "\nWARN_AS_ERROR = YES\n") | doxygen -
     - test -s doc/html/index.html
   artifacts:
     expose_as: Doxygen

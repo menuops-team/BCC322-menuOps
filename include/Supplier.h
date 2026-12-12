@@ -6,6 +6,7 @@
 #ifndef SUPPLIER_H
 #define SUPPLIER_H
 
+#include <memory>
 #include <string>
 #include "ISupplier.h"
 
@@ -26,6 +27,12 @@ private:
         const std::string& contact, const std::string& deliveryTerms);
 
 public:
+    /** Creates an active supplier awaiting a persistent identifier. */
+    static Supplier create(const std::string& name, const std::string& cnpj,
+        const std::string& contact, const std::string& deliveryTerms);
+    static std::unique_ptr<Supplier> restore(int id, const std::string& name, const std::string& cnpj,
+        const std::string& contact, const std::string& deliveryTerms, bool active);
+
     /**
      * @brief Assigns another supplier to this one.
      * @param other Supplier to copy.

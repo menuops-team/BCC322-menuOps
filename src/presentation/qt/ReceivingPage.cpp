@@ -1,8 +1,18 @@
+/**
+ * @file ReceivingPage.cpp
+ * @brief Implements the Qt presentation component for Receiving.
+ */
+
 #include "ReceivingPage.h"
 
-#include "IResourceBatchQueries.h"
-#include "IResourceBatchService.h"
+#include "DateInput.h"
+#include "IReceiving.h"
+#include "IResourceQueries.h"
+#include "IShipmentQueries.h"
+#include "ISupplierQueries.h"
+#include "OpenBatchesResult.h"
 #include "ShipmentDraft.h"
+#include "ShipmentInspection.h"
 
 #include <QComboBox>
 #include <QDate>
@@ -32,9 +42,11 @@ QString formatDate(const Date& date) {
 }
 }
 
-ReceivingPage::ReceivingPage(IResourceBatchService& commands, IResourceBatchQueries& queries,
+ReceivingPage::ReceivingPage(IReceiving& commands, IResourceQueries& resourceQueries,
+                             ISupplierQueries& supplierQueries, IShipmentQueries& shipmentQueries,
                              QWidget* parent)
-    : QWidget(parent), commands_(commands), queries_(queries),
+    : QWidget(parent), commands_(commands), resourceQueries_(resourceQueries),
+      supplierQueries_(supplierQueries), shipmentQueries_(shipmentQueries),
       supplierSelector_(new QComboBox(this)), receiptDate_(new QDateEdit(QDate::currentDate(), this)),
       declaredItems_(new QTableWidget(0, 3, this)), inspectionSelector_(new QComboBox(this)),
       measuredItems_(new QTableWidget(0, 4, this)),
@@ -121,11 +133,14 @@ ReceivingPage::ReceivingPage(IResourceBatchService& commands, IResourceBatchQuer
     refreshData();
 }
 
+/**
+ * @brief Adds an editable row for one declared shipment item.
+ */
 void ReceivingPage::addDeclaredItemRow() {
     const int row = declaredItems_->rowCount();
     declaredItems_->insertRow(row);
     auto* resource = new QComboBox(declaredItems_);
-    for (const ResourceView& item : queries_.getResources()) {
+    for (const ResourceView& item : resourceQueries_.getResources()) {
         resource->addItem(QString::fromStdString(item.name), item.id);
     }
     auto* quantity = new QDoubleSpinBox(declaredItems_);
@@ -141,10 +156,13 @@ void ReceivingPage::addDeclaredItemRow() {
     declaredItems_->setCellWidget(row, 2, unitPrice);
 }
 
+/**
+ * @brief Reloads supplier, resource, and shipment data for the receiving view.
+ */
 void ReceivingPage::refreshData(int selectShipmentId) {
     const int selectedSupplier = supplierSelector_->currentData().toInt();
     supplierSelector_->clear();
-    for (const SupplierView& supplier : queries_.getSuppliers()) {
+    for (const SupplierView& supplier : supplierQueries_.getSuppliers()) {
         if (supplier.active) {
             supplierSelector_->addItem(QString::fromStdString(supplier.name), supplier.id);
         }
@@ -157,15 +175,15 @@ void ReceivingPage::refreshData(int selectShipmentId) {
         if (!combo) continue;
         const int selectedResource = combo->currentData().toInt();
         combo->clear();
-        for (const ResourceView& resource : queries_.getResources()) {
+        for (const ResourceView& resource : resourceQueries_.getResources()) {
             combo->addItem(QString::fromStdString(resource.name), resource.id);
         }
         const int index = combo->findData(selectedResource);
         if (index >= 0) combo->setCurrentIndex(index);
     }
 
-    const std::vector<SupplierView> suppliers = queries_.getSuppliers();
-    const std::vector<ShipmentView> shipments = queries_.getShipments();
+    const std::vector<SupplierView> suppliers = supplierQueries_.getSuppliers();
+    const std::vector<ShipmentView> shipments = shipmentQueries_.getShipments();
     shipmentsModel_->removeRows(0, shipmentsModel_->rowCount());
     auto supplierName = [&suppliers](int supplierId) {
         for (const SupplierView& supplier : suppliers) {
@@ -211,13 +229,16 @@ void ReceivingPage::refreshData(int selectShipmentId) {
     refreshInspectionItems();
 }
 
+/**
+ * @brief Rebuilds the inspection controls from the selected shipment.
+ */
 void ReceivingPage::refreshInspectionItems() {
     measuredItems_->setRowCount(0);
     const int shipmentId = inspectionSelector_->currentData().toInt();
     if (inspectionSelector_->currentIndex() < 0) return;
 
-    const std::vector<ShipmentView> shipments = queries_.getShipments();
-    const std::vector<ResourceView> resources = queries_.getResources();
+    const std::vector<ShipmentView> shipments = shipmentQueries_.getShipments();
+    const std::vector<ResourceView> resources = resourceQueries_.getResources();
     for (const ShipmentView& shipment : shipments) {
         if (shipment.id != shipmentId) continue;
         for (const auto& item : shipment.resources) {
@@ -230,7 +251,9 @@ void ReceivingPage::refreshInspectionItems() {
             }
             const int row = measuredItems_->rowCount();
             measuredItems_->insertRow(row);
-            measuredItems_->setItem(row, 0, new QTableWidgetItem(name));
+            auto* resourceItem = new QTableWidgetItem(name);
+            resourceItem->setData(Qt::UserRole, item.first);
+            measuredItems_->setItem(row, 0, resourceItem);
             measuredItems_->setItem(row, 1, new QTableWidgetItem(QString::number(item.second)));
             const auto unitPrice = shipment.unitPurchasePrices.find(item.first);
             const double price = unitPrice != shipment.unitPurchasePrices.end() ? unitPrice->second : 0.0;
@@ -245,6 +268,9 @@ void ReceivingPage::refreshInspectionItems() {
     }
 }
 
+/**
+ * @brief Creates a shipment using the values entered in the receiving form.
+ */
 void ReceivingPage::createShipment() {
     if (supplierSelector_->currentIndex() < 0) {
         QMessageBox::warning(this, QStringLiteral("Fornecedor necessário"),
@@ -259,7 +285,7 @@ void ReceivingPage::createShipment() {
 
     const QDate date = receiptDate_->date();
     ShipmentDraft draft(supplierSelector_->currentData().toInt(),
-                        Date(date.day(), date.month(), date.year()));
+                        DateInput{date.day(), date.month(), date.year()});
     for (int row = 0; row < declaredItems_->rowCount(); ++row) {
         auto* resource = qobject_cast<QComboBox*>(declaredItems_->cellWidget(row, 0));
         auto* quantity = qobject_cast<QDoubleSpinBox*>(declaredItems_->cellWidget(row, 1));
@@ -291,20 +317,25 @@ void ReceivingPage::createShipment() {
     }
 }
 
+/**
+ * @brief Submits measured quantities for the selected shipment inspection.
+ */
 void ReceivingPage::acceptShipment() {
     if (inspectionSelector_->currentIndex() < 0) {
         QMessageBox::warning(this, QStringLiteral("Nenhuma remessa pendente"),
                              QStringLiteral("Registre uma remessa com itens antes da conferência."));
         return;
     }
-    std::vector<double> measured;
+    const int id = inspectionSelector_->currentData().toInt();
+    ShipmentInspection inspection{id, {}};
     for (int row = 0; row < measuredItems_->rowCount(); ++row) {
         auto* value = qobject_cast<QDoubleSpinBox*>(measuredItems_->cellWidget(row, measuredQuantityColumn));
-        if (value) measured.push_back(value->value());
+        const auto* resource = measuredItems_->item(row, 0);
+        if (value && resource && resource->data(Qt::UserRole).isValid())
+            inspection.measurements.emplace(resource->data(Qt::UserRole).toInt(), value->value());
     }
-    const int id = inspectionSelector_->currentData().toInt();
     try {
-        if (commands_.acceptShipment(id, measured)) {
+        if (commands_.acceptShipment(inspection)) {
             QMessageBox::information(this, QStringLiteral("Remessa aceita"),
                                      QStringLiteral("A remessa %1 foi aceita.").arg(id));
             refreshData();
@@ -318,6 +349,9 @@ void ReceivingPage::acceptShipment() {
     }
 }
 
+/**
+ * @brief Requests batch creation for the selected accepted shipment.
+ */
 void ReceivingPage::openBatches() {
     if (acceptedShipmentSelector_->currentIndex() < 0) {
         QMessageBox::warning(this, QStringLiteral("Nenhuma remessa aceita"),
@@ -326,14 +360,43 @@ void ReceivingPage::openBatches() {
     }
     const int id = acceptedShipmentSelector_->currentData().toInt();
     try {
-        const std::vector<int> batchIds = commands_.openBatches(id);
-        if (batchIds.empty()) {
+        const OpenBatchesResult result = commands_.openBatches(id);
+        switch (result.status) {
+        case OpenBatchesStatus::Opened:
+            break;
+        case OpenBatchesStatus::AlreadyOpened:
+            QMessageBox::information(this, QStringLiteral("Lotes já abertos"),
+                QStringLiteral("Os lotes desta remessa já foram abertos."));
+            return;
+        case OpenBatchesStatus::ShipmentNotFound:
+            QMessageBox::warning(this, QStringLiteral("Remessa não encontrada"),
+                QStringLiteral("A remessa selecionada não foi encontrada."));
+            refreshData();
+            return;
+        case OpenBatchesStatus::ShipmentNotAccepted:
+            QMessageBox::warning(this, QStringLiteral("Remessa não aceita"),
+                QStringLiteral("Aceite a remessa antes de abrir os lotes."));
+            refreshData();
+            return;
+        case OpenBatchesStatus::EmptyShipment:
+            QMessageBox::warning(this, QStringLiteral("Remessa sem itens"),
+                QStringLiteral("A remessa não contém recursos para abrir lotes."));
+            return;
+        case OpenBatchesStatus::MissingShelfLife:
+            QMessageBox::warning(this, QStringLiteral("Validade não configurada"),
+                QStringLiteral("Configure a validade dos recursos na tela Estoque antes de abrir os lotes."));
+            return;
+        case OpenBatchesStatus::ShelfLifeChanged:
+            QMessageBox::warning(this, QStringLiteral("Validade alterada"),
+                QStringLiteral("A validade dos recursos mudou durante a operação. Tente abrir os lotes novamente."));
+            return;
+        default:
             QMessageBox::warning(this, QStringLiteral("Lotes não abertos"),
-                QStringLiteral("Nenhum lote foi criado. Configure a validade dos recursos na tela Estoque ou confira se os lotes já foram abertos."));
+                QStringLiteral("Não foi possível determinar o resultado da operação."));
             return;
         }
         QStringList ids;
-        for (int batchId : batchIds) ids << QString::number(batchId);
+        for (int batchId : result.batchIds) ids << QString::number(batchId);
         QMessageBox::information(this, QStringLiteral("Lotes abertos"),
             QStringLiteral("Lotes criados: %1").arg(ids.join(QStringLiteral(", "))));
         refreshData();
@@ -343,6 +406,9 @@ void ReceivingPage::openBatches() {
     }
 }
 
+/**
+ * @brief Reloads the data displayed by the page.
+ */
 void ReceivingPage::refresh() {
     refreshData();
 }

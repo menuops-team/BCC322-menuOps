@@ -1,7 +1,12 @@
+/**
+ * @file SupplierPage.cpp
+ * @brief Implements the Qt presentation component for Supplier.
+ */
+
 #include "SupplierPage.h"
 
-#include "IResourceBatchQueries.h"
-#include "IResourceBatchService.h"
+#include "ISupplierQueries.h"
+#include "ISupplierRegistry.h"
 
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -16,7 +21,10 @@
 #include <QVBoxLayout>
 #include <exception>
 
-SupplierPage::SupplierPage(IResourceBatchService& commands, IResourceBatchQueries& queries,
+/**
+ * @brief Constructs SupplierPage and initializes the object.
+ */
+SupplierPage::SupplierPage(ISupplierRegistry& commands, ISupplierQueries& queries,
                            QWidget* parent)
     : QWidget(parent), commands_(commands), queries_(queries),
       model_(new QStandardItemModel(this)) {
@@ -76,6 +84,9 @@ SupplierPage::SupplierPage(IResourceBatchService& commands, IResourceBatchQuerie
     refreshSuppliers();
 }
 
+/**
+ * @brief Reloads the supplier list shown by the page.
+ */
 void SupplierPage::refreshSuppliers() {
     model_->removeRows(0, model_->rowCount());
     for (const SupplierView& supplier : queries_.getSuppliers()) {
@@ -91,6 +102,9 @@ void SupplierPage::refreshSuppliers() {
     }
 }
 
+/**
+ * @brief Reloads the data displayed by the page.
+ */
 void SupplierPage::refresh() {
     refreshSuppliers();
 }

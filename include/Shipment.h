@@ -7,7 +7,10 @@
 #define SHIPMENT_H
 
 #include <map>
+#include <memory>
 #include <vector>
+
+#include "BatchDraft.h"
 #include "Date.h"
 #include "IShipment.h"
 
@@ -82,12 +85,6 @@ public:
     void setReceiptDate(const Date& receiptDate);
 
     /**
-     * @brief Sets the acceptance flag.
-     * @param accepted true if the shipment was accepted.
-     */
-    void setAccepted(bool accepted);
-
-    /**
      * @brief Adds or accumulates a resource quantity in the shipment.
      * @param resourceId Identifier of the resource.
      * @param quantity Quantity received for that resource.
@@ -107,10 +104,10 @@ public:
      */
     const std::map<int, double>& getResources() const;
 
-    /** Sets the price per declared unit for a resource already in the shipment. */
+    /** @brief Sets the price per declared unit for a resource already in the shipment. */
     void setUnitPurchasePrice(int resourceId, double price);
 
-    /** Returns the recorded unit price, or zero for an item without a recorded price. */
+    /** @brief Returns the recorded unit price, or zero for an item without a recorded price. */
     double getUnitPurchasePrice(int resourceId) const;
 
     const std::map<int, double>& getUnitPurchasePrices() const;
@@ -121,16 +118,23 @@ public:
      */
     bool canBeAccepted() const override;
 
-    /**
-     * @brief Compares measured quantities with the declared shipment quantities.
-     * @param quantities Measured quantities in ascending resource identifier order.
-     * @return true if every quantity matches within the accepted tolerance, false otherwise.
-     */
-    bool matchesMeasuredQuantities(const std::vector<double>& quantities) const override;
+    bool accept(const std::map<int, double>& measured) override;
 
-    /** @brief Marks this shipment as accepted after inspection. */
-    void accept() override;
+    /** Creates a pending shipment awaiting a persistent identifier. */
+    static Shipment create(int supplierId, const Date& receiptDate,
+        const std::map<int, double>& resources = {},
+        const std::map<int, double>& unitPurchasePrices = {});
 
+    /** Reconstitutes a stored shipment, preserving its acceptance and declared prices. */
+    static std::unique_ptr<Shipment> restore(int id, int supplierId, const Date& receiptDate,
+        bool accepted, const std::map<int, double>& resources,
+        const std::map<int, double>& unitPurchasePrices);
+
+    /** Prepares one draft per item using the configured shelf life for each resource. */
+    std::vector<BatchDraft> draftBatches(const std::map<int, int>& shelfLives) const;
+
+    /** Validates that drafts exactly represent this shipment's declared items. */
+    void validateDrafts(const std::vector<BatchDraft>& drafts) const;
 };
 
 #endif

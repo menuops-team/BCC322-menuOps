@@ -1,5 +1,12 @@
+/**
+ * @file sqlite_inventory.cpp
+ * @brief Integration tests for SQLite inventory persistence.
+ */
+
 #include "BurgerFactory.h"
-#include "BurgerStore.h"
+#include "BatchDraft.h"
+#include "DateInput.h"
+#include "OpenBatchesResult.h"
 #include "ResourceBatchQueryService.h"
 #include "ResourceBatchService.h"
 #include "Shipment.h"
@@ -17,6 +24,7 @@
 
 namespace {
 
+/** @brief Creates a temporary directory and removes it when the fixture is destroyed. */
 class TemporaryDirectory {
 public:
     TemporaryDirectory()
@@ -36,12 +44,25 @@ public:
     const std::filesystem::path path;
 };
 
+/** @brief Fails the current integration test when a condition is false. */
 void require(bool condition, const char* message) {
     if (!condition) {
         throw std::runtime_error(message);
     }
 }
 
+/** @brief Converts a domain date to the application input value. */
+DateInput inputDate(const Date& date) {
+    return {date.getDay(), date.getMonth(), date.getYear()};
+}
+
+/** @brief Seeds an empty shipment directly in the repository for defensive tests. */
+int insertEmptyShipmentForTest(SqliteInventoryRepository& repository, int supplierId,
+                               const Date& receiptDate) {
+    return repository.insertShipment(Shipment::create(supplierId, receiptDate));
+}
+
+/** @brief Verifies that an action throws an exception with the expected message. */
 template <typename Action>
 void requireError(Action action, const char* expectedMessage) {
     try {
@@ -55,6 +76,7 @@ void requireError(Action action, const char* expectedMessage) {
     throw std::runtime_error(std::string("Expected error: ") + expectedMessage);
 }
 
+/** @brief Executes SQL used to prepare or migrate an integration-test database. */
 void executeTestSql(const std::string& databasePath, const char* sql) {
     sqlite3* connection = nullptr;
     const int result = sqlite3_open(databasePath.c_str(), &connection);
@@ -64,12 +86,12 @@ void executeTestSql(const std::string& databasePath, const char* sql) {
     require(status == SQLITE_OK, sqlite3_errmsg(database.get()));
 }
 
+/** @brief Verifies that resources and shelf-life data persist after reopening SQLite. */
 void testResourcePersistence(const std::string& databasePath) {
     int resourceId;
     {
         SqliteInventoryRepository resources(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, resources);
+        ResourceBatchService commands(resources);
         resourceId = commands.createResource("Blend d'Angus");
         require(!resources.findShelfLife(resourceId), "New resources should have no shelf life.");
         commands.setShelfLife(resourceId, 7);
@@ -77,12 +99,11 @@ void testResourcePersistence(const std::string& databasePath) {
     }
 
     SqliteInventoryRepository resources(databasePath);
-    BurgerStore store;
-    ResourceBatchService commands(store, resources);
-    ResourceBatchQueryService queries(store, resources);
+    ResourceBatchService commands(resources);
+    ResourceBatchQueryService queries(resources);
 
     const auto resource = resources.findResource(resourceId);
-    require(resource && resource->name == "Blend d'Angus", "Resource was lost after reopening.");
+    require(resource && resource->getName() == "Blend d'Angus", "Resource was lost after reopening.");
     require(resources.findShelfLife(resourceId) == 7, "Shelf life was lost after reopening.");
 
     const auto listed = queries.getResources();
@@ -96,16 +117,19 @@ void testResourcePersistence(const std::string& databasePath) {
     require(commands.createResource("Pão") > resourceId, "A new resource should get a different ID.");
 
     const int supplierId = commands.createSupplier("Frigorífico", "123", "Contato", "Semanal");
-    ShipmentDraft draft(supplierId, Date(28, 10, 2026));
+    ShipmentDraft draft(supplierId, DateInput{28, 10, 2026});
     draft.resources.emplace(resourceId, 20.0);
     const int shipmentId = commands.createShipment(draft);
-    require(commands.acceptShipment(shipmentId, {20.0}), "The shipment was not accepted.");
-    require(commands.openBatches(shipmentId).size() == 1, "The persisted resource did not produce a batch.");
+    require(commands.acceptShipment({shipmentId, {{resourceId, 20.0}}}), "The shipment was not accepted.");
+    const auto opened = commands.openBatches(shipmentId);
+    require(opened.status == OpenBatchesStatus::Opened && opened.batchIds.size() == 1,
+            "The persisted resource did not produce a batch.");
     const auto batches = queries.getBatches();
     require(batches.size() == 1 && batches.front().expirationDate == Date(4, 11, 2026),
             "Batch expiration should use the saved shelf life.");
 }
 
+/** @brief Verifies supplier persistence and migration from the previous schema. */
 void testSupplierPersistence(const std::string& databasePath) {
     executeTestSql(databasePath, R"sql(
         CREATE TABLE resources (
@@ -125,10 +149,9 @@ void testSupplierPersistence(const std::string& databasePath) {
     int inactiveId;
     {
         SqliteInventoryRepository repository(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
+        ResourceBatchService commands(repository);
         const auto resource = repository.findResource(7);
-        require(resource && resource->name == "Insumo anterior" && repository.findShelfLife(7) == 5,
+        require(resource && resource->getName() == "Insumo anterior" && repository.findShelfLife(7) == 5,
                 "Opening an earlier database should preserve its resources.");
         supplierId = commands.createSupplier(name, cnpj, contact, terms);
         inactiveId = commands.createSupplier("Fornecedor inativo", "02.345.678/0001-90", "", "");
@@ -136,9 +159,8 @@ void testSupplierPersistence(const std::string& databasePath) {
     executeTestSql(databasePath, "UPDATE suppliers SET active = 0 WHERE cnpj = '02.345.678/0001-90'");
 
     SqliteInventoryRepository repository(databasePath);
-    BurgerStore store;
-    ResourceBatchService commands(store, repository);
-    ResourceBatchQueryService queries(store, repository);
+    ResourceBatchService commands(repository);
+    ResourceBatchQueryService queries(repository);
     const auto suppliers = queries.getSuppliers();
     require(suppliers.size() == 2, "Suppliers should remain listed after reopening the database.");
     const auto& supplier = suppliers.front();
@@ -154,18 +176,25 @@ void testSupplierPersistence(const std::string& databasePath) {
     require(queries.getSuppliers().size() == 2, "The duplicate changed the supplier list.");
 
     const Date receiptDate(28, 10, 2026);
-    const int shipmentId = commands.createShipment(supplierId, receiptDate);
+    ShipmentDraft shipmentDraft(supplierId, inputDate(receiptDate));
+    shipmentDraft.resources.emplace(7, 1.0);
+    const int shipmentId = commands.createShipment(shipmentDraft);
     const auto shipments = queries.getShipments();
     require(shipments.size() == 1 && shipments.front().id == shipmentId &&
             shipments.front().supplierId == supplierId, "The shipment should use the saved supplier.");
     requireError([&] {
-        commands.createShipment(inactiveId, receiptDate);
+        ShipmentDraft inactiveDraft(inactiveId, inputDate(receiptDate));
+        inactiveDraft.resources.emplace(7, 1.0);
+        commands.createShipment(inactiveDraft);
     }, "Supplier is inactive.");
     requireError([&] {
-        commands.createShipment(inactiveId + 1, receiptDate);
+        ShipmentDraft missingSupplierDraft(inactiveId + 1, inputDate(receiptDate));
+        missingSupplierDraft.resources.emplace(7, 1.0);
+        commands.createShipment(missingSupplierDraft);
     }, "Supplier not found.");
 }
 
+/** @brief Verifies shipment, item, and batch persistence across repository instances. */
 void testShipmentPersistence(const std::string& databasePath) {
     const Date receiptDate(29, 2, 2024);
     constexpr double blendPrice = 22.75;
@@ -173,23 +202,21 @@ void testShipmentPersistence(const std::string& databasePath) {
     int supplierId, blendId, breadId, shipmentId, emptyShipmentId;
     {
         SqliteInventoryRepository repository(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
-        ResourceBatchQueryService queries(store, repository);
+        ResourceBatchService commands(repository);
+        ResourceBatchQueryService queries(repository);
         supplierId = commands.createSupplier("Frigorífico", "03.456.789/0001-01", "", "Semanal");
         blendId = commands.createResource("Blend");
         breadId = commands.createResource("Pão");
         commands.setShelfLife(blendId, 7);
         commands.setShelfLife(breadId, 2);
 
-        auto invalid = BurgerFactory::createShipmentDraft(0, supplierId, receiptDate);
-        invalid.addResource(blendId, 20.5);
-        invalid.addResource(breadId + 1, 12.0);
-        requireError([&] { repository.insertShipment(invalid); }, "FOREIGN KEY constraint failed");
+        auto invalid = Shipment::restore(0, supplierId, receiptDate, false,
+            {{blendId, 20.5}, {breadId + 1, 12.0}}, {});
+        requireError([&] { repository.insertShipment(*invalid); }, "FOREIGN KEY constraint failed");
         require(queries.getShipments().empty(),
                 "A failure on the second item should roll back the whole shipment.");
 
-        ShipmentDraft draft(supplierId, receiptDate);
+        ShipmentDraft draft(supplierId, inputDate(receiptDate));
         draft.resources.emplace(breadId, 12.0);
         draft.resources.emplace(blendId, 20.5);
         draft.unitPurchasePrices.emplace(breadId, breadPrice);
@@ -199,15 +226,14 @@ void testShipmentPersistence(const std::string& databasePath) {
         require(queries.getShipments().empty(), "An invalid item price should leave the database unchanged.");
         draft.unitPurchasePrices.at(blendId) = blendPrice;
         shipmentId = commands.createShipment(draft);
-        emptyShipmentId = commands.createShipment(supplierId, receiptDate);
+        emptyShipmentId = insertEmptyShipmentForTest(repository, supplierId, receiptDate);
     }
 
     {
         SqliteInventoryRepository repository(databasePath);
         SqliteInventoryRepository concurrentReader(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
-        ResourceBatchQueryService queries(store, repository);
+        ResourceBatchService commands(repository);
+        ResourceBatchQueryService queries(repository);
         const auto shipments = queries.getShipments();
         require(shipments.size() == 2, "The shipments were lost after reopening.");
         const auto& shipment = shipments.front();
@@ -219,30 +245,42 @@ void testShipmentPersistence(const std::string& databasePath) {
                 shipment.unitPurchasePrices.at(breadId) == breadPrice,
                 "Declared prices should survive reopening before acceptance.");
         require(shipments.back().id == emptyShipmentId && shipments.back().resources.empty() &&
-                !commands.acceptShipment(emptyShipmentId, {}) &&
-                !repository.saveShipmentAcceptance(emptyShipmentId),
+                !commands.acceptShipment({emptyShipmentId, {}}),
                 "An empty shipment should stay pending.");
-        require(!commands.acceptShipment(shipmentId, {20.0, 12.0}) &&
-                !commands.acceptShipment(shipmentId, {20.5, std::numeric_limits<double>::quiet_NaN()}),
+        const auto empty = repository.findShipment(emptyShipmentId);
+        require(empty && !repository.saveShipmentAcceptance(*empty),
+                "The repository should not accept a pending or empty shipment snapshot.");
+        require(!commands.acceptShipment({shipmentId, {{blendId, 20.0}, {breadId, 12.0}}}) &&
+                !commands.acceptShipment({shipmentId, {{blendId, 20.5}, {breadId, std::numeric_limits<double>::quiet_NaN()}}}),
                 "A mismatched measurement should leave the shipment pending.");
 
-        const auto pending = concurrentReader.findShipment(shipmentId);
-        require(pending && !pending->isAccepted(), "The shipment should still be pending.");
-        require(commands.acceptShipment(shipmentId, {20.5, 12.0}), "Acceptance did not succeed.");
-        require(!concurrentReader.saveShipmentAcceptance(shipmentId),
+        require(!commands.acceptShipment({shipmentId, {{blendId, 20.5}, {breadId + 1000, 12.0}}}) &&
+                !commands.acceptShipment({shipmentId, {{blendId, 20.5}}}),
+                "Unexpected or missing resource IDs should be rejected.");
+
+        const auto alteredSnapshot = concurrentReader.findShipment(shipmentId);
+        require(alteredSnapshot && !alteredSnapshot->isAccepted(), "The shipment should still be pending.");
+        alteredSnapshot->addResource(blendId, 1.0);
+        require(alteredSnapshot->accept({{breadId, 12.0}, {blendId, 21.5}}) &&
+                !concurrentReader.saveShipmentAcceptance(*alteredSnapshot),
+                "An altered stale declaration should not be accepted into persistent storage.");
+        const auto staleSnapshot = concurrentReader.findShipment(shipmentId);
+        require(staleSnapshot && !staleSnapshot->isAccepted(), "The rejected snapshot should remain pending.");
+        require(commands.acceptShipment({shipmentId, {{breadId, 12.0}, {blendId, 20.5}}}), "Acceptance did not succeed.");
+        require(staleSnapshot->accept({{breadId, 12.0}, {blendId, 20.5}}) &&
+                !concurrentReader.saveShipmentAcceptance(*staleSnapshot),
                 "A second connection should not accept the same shipment again.");
     }
 
     std::vector<int> batchIds;
     {
         SqliteInventoryRepository repository(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
-        ResourceBatchQueryService queries(store, repository);
+        ResourceBatchService commands(repository);
+        ResourceBatchQueryService queries(repository);
         const auto saved = repository.findShipment(shipmentId);
         require(saved && saved->isAccepted() && saved->getResources().size() == 2,
                 "Acceptance and the items should survive another restart.");
-        require(!commands.acceptShipment(shipmentId, {20.5, 12.0}),
+        require(!commands.acceptShipment({shipmentId, {{breadId, 12.0}, {blendId, 20.5}}}),
                 "An accepted shipment should not be accepted again.");
 
         executeTestSql(databasePath, R"sql(
@@ -256,16 +294,18 @@ void testShipmentPersistence(const std::string& databasePath) {
         require(queries.getBatches().empty(), "The first batch should be rolled back with the second.");
         executeTestSql(databasePath, "DROP TRIGGER fail_second_batch");
 
-        batchIds = commands.openBatches(shipmentId);
-        require(batchIds.size() == 2 && commands.openBatches(shipmentId).empty(),
+        const auto opened = commands.openBatches(shipmentId);
+        batchIds = opened.batchIds;
+        const auto duplicateOpen = commands.openBatches(shipmentId);
+        require(opened.status == OpenBatchesStatus::Opened && batchIds.size() == 2 &&
+                duplicateOpen.status == OpenBatchesStatus::AlreadyOpened && duplicateOpen.batchIds.empty(),
                 "An accepted shipment should open all its batches once.");
     }
 
     {
         SqliteInventoryRepository repository(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
-        ResourceBatchQueryService queries(store, repository);
+        ResourceBatchService commands(repository);
+        ResourceBatchQueryService queries(repository);
         const auto batches = queries.getBatches();
         require(batches.size() == 2, "Both batches should survive reopening.");
         const auto& blend = batches.front();
@@ -278,67 +318,143 @@ void testShipmentPersistence(const std::string& databasePath) {
                 bread.shipmentId == shipmentId && bread.quantity == 12.0 && bread.purchasePrice == breadPrice &&
                 bread.expirationDate == Date(2, 3, 2024) && bread.status == BatchStatus::AVAILABLE,
                 "The bread batch fields were not restored.");
-        require(commands.openBatches(shipmentId).empty() &&
-                repository.insertBatchesForShipment(shipmentId, repository.getBatches()).empty(),
+        require(commands.openBatches(shipmentId).status == OpenBatchesStatus::AlreadyOpened &&
+                repository.insertBatchesForShipment(shipmentId, {}).status == OpenBatchesStatus::AlreadyOpened,
                 "Reopening a shipment should keep the existing batches.");
 
         const auto priority = queries.getPriorityBatches();
         require(priority.size() == 2 && priority[0].id == bread.id && priority[1].id == blend.id,
                 "Persisted batches should be prioritized by expiration.");
-        commands.reevaluateBatchStatus(Date(5, 3, 2024));
+        commands.reevaluateBatchStatus(DateInput{5, 3, 2024});
     }
 
     SqliteInventoryRepository repository(databasePath);
-    BurgerStore store;
-    ResourceBatchService commands(store, repository);
-    ResourceBatchQueryService queries(store, repository);
+    ResourceBatchService commands(repository);
+    ResourceBatchQueryService queries(repository);
     const auto batches = queries.getBatches();
     require(batches.size() == 2 && batches[0].status == BatchStatus::NEAR_EXPIRATION &&
             batches[1].status == BatchStatus::EXPIRED, "Reevaluated statuses should survive reopening.");
-    const auto commandPriority = commands.getPriorityBatches();
     const auto queryPriority = queries.getPriorityBatches();
-    require(commandPriority.size() == 1 && commandPriority.front().getId() == batchIds[0] &&
-            queryPriority.size() == 1 && queryPriority.front().id == batchIds[0],
-            "Both services should exclude expired batches from consumption priority.");
+    require(queryPriority.size() == 1 && queryPriority.front().id == batchIds[0],
+            "The query service should exclude expired batches from consumption priority.");
 }
 
+/** @brief Runs the open-batches result contract against the SQLite adapter. */
+void testOpenBatchesContract(const std::string& databasePath) {
+    SqliteInventoryRepository repository(databasePath);
+    ResourceBatchService commands(repository);
+    ResourceBatchQueryService queries(repository);
+    const int supplierId = commands.createSupplier("Fornecedor", "99", "", "");
+    const int perishableId = commands.createResource("Carne");
+    commands.setShelfLife(perishableId, 10);
+
+    require(commands.openBatches(999).status == OpenBatchesStatus::ShipmentNotFound,
+            "An unknown shipment should report ShipmentNotFound.");
+
+    ShipmentDraft pendingDraft(supplierId, DateInput{10, 11, 2026});
+    pendingDraft.resources.emplace(perishableId, 1.0);
+    const int pendingId = commands.createShipment(pendingDraft);
+    require(commands.openBatches(pendingId).status == OpenBatchesStatus::ShipmentNotAccepted,
+            "A pending shipment should report ShipmentNotAccepted.");
+
+    const int emptyId = repository.insertShipment(*Shipment::restore(0, supplierId,
+        Date(10, 11, 2026), true, {}, {}));
+    const auto empty = commands.openBatches(emptyId);
+    require(empty.status == OpenBatchesStatus::EmptyShipment && empty.batchIds.empty(),
+            "An accepted empty shipment should report EmptyShipment.");
+
+    ShipmentDraft acceptedDraft(supplierId, DateInput{10, 11, 2026});
+    acceptedDraft.resources.emplace(perishableId, 2.0);
+    const int acceptedId = commands.createShipment(acceptedDraft);
+    require(commands.acceptShipment({acceptedId, {{perishableId, 2.0}}}),
+            "The shipment should be accepted for the open-batches contract.");
+    const auto opened = commands.openBatches(acceptedId);
+    require(opened.status == OpenBatchesStatus::Opened && opened.batchIds.size() == 1,
+            "An accepted shipment with shelf life should open.");
+    const auto repeated = commands.openBatches(acceptedId);
+    require(repeated.status == OpenBatchesStatus::AlreadyOpened && repeated.batchIds.empty(),
+            "An opened shipment should report AlreadyOpened without new IDs.");
+
+    const int noShelfLifeId = commands.createResource("Alface");
+    ShipmentDraft missingLifeDraft(supplierId, DateInput{10, 11, 2026});
+    missingLifeDraft.resources.emplace(noShelfLifeId, 1.0);
+    const int missingLifeShipment = commands.createShipment(missingLifeDraft);
+    require(commands.acceptShipment({missingLifeShipment, {{noShelfLifeId, 1.0}}}),
+            "The missing-shelf-life shipment should be accepted.");
+    require(commands.openBatches(missingLifeShipment).status == OpenBatchesStatus::MissingShelfLife,
+            "A missing shelf life should report MissingShelfLife.");
+
+    const int staleShipment = commands.createShipment(acceptedDraft);
+    require(commands.acceptShipment({staleShipment, {{perishableId, 2.0}}}),
+            "The stale-draft shipment should be accepted.");
+    const auto staleSnapshot = repository.findShipment(staleShipment);
+    require(static_cast<bool>(staleSnapshot),
+            "The accepted shipment should be readable for stale-draft setup.");
+    const auto staleDrafts = staleSnapshot->draftBatches({{perishableId, 10}});
+    commands.setShelfLife(perishableId, 9);
+    require(repository.insertBatchesForShipment(staleShipment, staleDrafts).status ==
+                OpenBatchesStatus::ShelfLifeChanged,
+            "Changed shelf life should reject stale batch drafts.");
+    require(!repository.hasBatchesForShipment(staleShipment),
+            "Rejected stale drafts should not create batches.");
+
+    // Match the in-memory contract for the conflicting state: pending takes
+    // precedence over an existing batch.
+    const std::string insertConflictBatch =
+        "INSERT INTO batches(shipment_id, resource_id, quantity, purchase_price, expiration_date, status) VALUES (" +
+        std::to_string(pendingId) + ", " + std::to_string(perishableId) +
+        ", 1, 0, '2026-11-20', 0)";
+    executeTestSql(databasePath, insertConflictBatch.c_str());
+    require(commands.openBatches(pendingId).status == OpenBatchesStatus::ShipmentNotAccepted,
+            "Pending should take precedence over AlreadyOpened through openBatches.");
+    require(repository.insertBatchesForShipment(pendingId, {}).status ==
+                OpenBatchesStatus::ShipmentNotAccepted,
+            "The SQLite repository should preserve the same status precedence.");
+    require(queries.getBatches().size() == 2,
+            "Only the opened shipment and the explicitly seeded conflicting batch should exist.");
+}
+
+/** @brief Verifies loading and using shipment items without a stored unit price. */
 void testLegacyShipmentItemPrice(const std::string& databasePath) {
     int resourceId, shipmentId;
     {
         SqliteInventoryRepository repository(databasePath);
-        BurgerStore store;
-        ResourceBatchService commands(store, repository);
+        ResourceBatchService commands(repository);
         resourceId = commands.createResource("Blend");
         commands.setShelfLife(resourceId, 7);
         const int supplierId = commands.createSupplier("Frigorífico", "123", "", "");
-        ShipmentDraft draft(supplierId, Date(28, 10, 2026));
+        ShipmentDraft draft(supplierId, DateInput{28, 10, 2026});
         draft.resources.emplace(resourceId, 10.0);
         shipmentId = commands.createShipment(draft);
-        require(commands.acceptShipment(shipmentId, {10.0}), "Could not create an accepted legacy shipment.");
+        require(commands.acceptShipment({shipmentId, {{resourceId, 10.0}}}), "Could not create an accepted legacy shipment.");
     }
     executeTestSql(databasePath, "ALTER TABLE shipment_items DROP COLUMN unit_purchase_price");
 
     SqliteInventoryRepository repository(databasePath);
-    BurgerStore store;
-    ResourceBatchService commands(store, repository);
+    ResourceBatchService commands(repository);
     const auto shipment = repository.findShipment(shipmentId);
     require(shipment && shipment->isAccepted() && shipment->getResources().at(resourceId) == 10.0 &&
             shipment->getUnitPurchasePrice(resourceId) == 0.0,
             "Existing shipment items should retain their quantities and get a zero price by default.");
-    require(commands.openBatches(shipmentId).size() == 1, "The legacy shipment should still open a batch.");
-    const auto batches = repository.getBatches();
-    require(batches.size() == 1 && batches.front().getPurchasePrice() == 0.0,
+    const auto opened = commands.openBatches(shipmentId);
+    require(opened.status == OpenBatchesStatus::Opened && opened.batchIds.size() == 1,
+            "The legacy shipment should still open a batch.");
+    ResourceBatchQueryService queries(repository);
+    const auto batches = queries.getBatches();
+    require(batches.size() == 1 && batches.front().purchasePrice == 0.0,
             "A batch opened from a legacy item should use its default price.");
 }
 
 } // namespace
 
+/** @brief Runs all SQLite persistence integration tests. */
 int main() {
     try {
         const TemporaryDirectory directory;
         testResourcePersistence((directory.path / "menuops.sqlite3").u8string());
         testSupplierPersistence((directory.path / "previous-schema.sqlite3").u8string());
         testShipmentPersistence((directory.path / "shipments.sqlite3").u8string());
+        testOpenBatchesContract((directory.path / "open-batches.sqlite3").u8string());
         testLegacyShipmentItemPrice((directory.path / "previous-item-schema.sqlite3").u8string());
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

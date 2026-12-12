@@ -18,8 +18,7 @@ class QSpinBox;
 class InventoryPage final : public QWidget {
 public:
     InventoryPage(IStockMaintenance& commands, IResourceQueries& resourceQueries,
-                  IBatchQueries& batchQueries,
-                  QWidget* parent = nullptr);
+                  IBatchQueries& batchQueries, QWidget* parent = nullptr);
 
 public:
     void refresh();

@@ -10,7 +10,7 @@ public:
     virtual ~IBatchQueries() = default;
     /** @brief Returns snapshots of all inventory batches. */
     virtual std::vector<BatchView> getBatches() const = 0;
-    /** @brief Returns usable batches in expiration order, breaking ties by identifier. */
+    /** @brief Returns usable batches in the configured priority order. */
     virtual std::vector<BatchView> getPriorityBatches() const = 0;
 };
 

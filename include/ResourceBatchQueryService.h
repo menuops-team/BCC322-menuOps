@@ -2,6 +2,7 @@
 #define RESOURCE_BATCH_QUERY_SERVICE_H
 
 #include "IResourceBatchQueries.h"
+#include "BatchOrderingPolicy.h"
 
 class IInventoryReadModel;
 
@@ -10,6 +11,9 @@ class ResourceBatchQueryService final : public IResourceBatchQueries {
 public:
     /** The read model must outlive the service. */
     explicit ResourceBatchQueryService(const IInventoryReadModel& readModel);
+    /** The read model and injected ordering policy must outlive the service. */
+    ResourceBatchQueryService(const IInventoryReadModel& readModel,
+                              const IBatchOrderingPolicy& orderingPolicy);
 
     /** @copydoc IResourceBatchQueries::getResources */
     std::vector<ResourceView> getResources() const override;
@@ -39,6 +43,8 @@ public:
 
 private:
     const IInventoryReadModel& readModel_;
+    FefoBatchOrderingPolicy defaultOrderingPolicy_;
+    const IBatchOrderingPolicy* orderingPolicy_;
 };
 
 #endif

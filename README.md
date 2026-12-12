@@ -100,6 +100,14 @@ make clean       # remove os binários de bin/
 
 ## Histórico de lançamentos
 
+- **0.6.0 — Sprint 9**
+
+  - Aplicação dos patterns Parameter Object e Adapter, incluindo a adaptação do `BurgerStore`.
+  - Refatoração do estoque para separar comandos e consultas, encapsular os lotes em `Inventory` e centralizar as regras de abertura de remessas no domínio.
+  - Aprimoramento da interface gráfica com novas funcionalidades e testes de interação.
+  - Adição de testes de contrato para os repositórios e documentação de testes, implementações e cabeçalhos.
+  - Implementação do segundo corte de funcionalidades.
+
 - **0.5.0 — Sprint 8**
 
   - Aplicação do padrão Handle/Body às classes concretas, separando a interface pública do estado interno.

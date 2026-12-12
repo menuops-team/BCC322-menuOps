@@ -55,36 +55,23 @@ double rate(int part, int whole) {
 ResourceBatchQueryService::ResourceBatchQueryService(const IInventoryReadModel& readModel)
     : readModel_(readModel) {}
 
-/**
- * @copydoc ResourceBatchQueryService::getResources
- */
 std::vector<ResourceView> ResourceBatchQueryService::getResources() const {
     return readModel_.getResources();
 }
 
-/**
- * @copydoc ResourceBatchQueryService::getSuppliers
- */
 std::vector<SupplierView> ResourceBatchQueryService::getSuppliers() const {
     return readModel_.getSuppliers();
 }
 
-/**
- * @copydoc ResourceBatchQueryService::getShipments
- */
 std::vector<ShipmentView> ResourceBatchQueryService::getShipments() const {
     return readModel_.getShipments();
 }
 
-/**
- * @copydoc ResourceBatchQueryService::getBatches
- */
 std::vector<BatchView> ResourceBatchQueryService::getBatches() const {
     return readModel_.getBatches();
 }
 
 /**
- * @copydoc ResourceBatchQueryService::getPriorityBatches
  * @details Excludes unusable batches and sorts the remainder by expiry date,
  * then by batch identifier.
  */
@@ -100,7 +87,6 @@ std::vector<BatchView> ResourceBatchQueryService::getPriorityBatches() const {
 }
 
 /**
- * @copydoc ResourceBatchQueryService::getSupplierPerformanceReport
  * @details Includes all suppliers, but counts received quantity and value only
  * from accepted shipments.
  */
@@ -119,7 +105,6 @@ std::vector<SupplierPerformanceView> ResourceBatchQueryService::getSupplierPerfo
 }
 
 /**
- * @copydoc ResourceBatchQueryService::rankSuppliersByPurchasedValue
  * @details Orders by purchased value descending and breaks ties by supplier
  * identifier; positions remain consecutive when values tie.
  */
@@ -144,7 +129,6 @@ std::vector<SupplierRankingView> ResourceBatchQueryService::rankSuppliersByPurch
 }
 
 /**
- * @copydoc ResourceBatchQueryService::compareResourcePricesBySupplier
  * @details Uses accepted shipments with positive recorded quantities and prices,
  * computes a quantity-weighted average, and orders lowest price first.
  */
@@ -181,7 +165,6 @@ std::vector<SupplierResourcePriceView> ResourceBatchQueryService::compareResourc
 }
 
 /**
- * @copydoc ResourceBatchQueryService::findCheapestSupplierForResource
  * @details Returns the first result from the sorted comparison, or an empty
  * optional when no supplier has a priced purchase.
  */
@@ -191,9 +174,6 @@ std::optional<SupplierResourcePriceView> ResourceBatchQueryService::findCheapest
     return prices.front();
 }
 
-/**
- * @copydoc ResourceBatchQueryService::getShipmentAcceptanceRates
- */
 std::vector<SupplierAcceptanceRateView> ResourceBatchQueryService::getShipmentAcceptanceRates() const {
     std::vector<SupplierAcceptanceRateView> result;
     for (const SupplierPerformanceView& entry : getSupplierPerformanceReport()) {

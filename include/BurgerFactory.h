@@ -6,6 +6,7 @@
 #ifndef BURGERFACTORY_H
 #define BURGERFACTORY_H
 
+#include <memory>
 #include <string>
 
 class Resource;
@@ -17,11 +18,16 @@ class Date;
  * @class BurgerFactory
  * @brief Centralizes construction of resources, suppliers, and shipments.
  *
- * Validation and identifier assignment remain with ResourceBatchService;
- * ownership of created entities is transferred to BurgerStore.
+ * Value-returning methods return independent values. Raw-pointer methods
+ * transfer ownership to the caller; owned-copy methods return unique pointers.
  */
 class BurgerFactory {
 public:
+    /** Returns an owned copy; the caller controls its lifetime. */
+    static std::unique_ptr<Resource> copyResourceOwned(const Resource& resource);
+    static std::unique_ptr<Supplier> copySupplierOwned(const Supplier& supplier);
+    static std::unique_ptr<Shipment> copyShipmentOwned(const Shipment& shipment);
+    static std::unique_ptr<Shipment> copyShipmentOwned(int id, const Shipment& shipment);
     /** Creates a heap-allocated resource for storage by the domain store.
      * @param id Identifier assigned by the application service.
      * @param name Resource name.

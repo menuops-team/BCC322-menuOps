@@ -26,7 +26,7 @@ MainWindow::MainWindow(std::vector<MainWindowPage> pages, QWidget* parent)
     addPage(QStringLiteral("Visão geral"), createPlaceholderPage(QStringLiteral("Visão geral"),
         QStringLiteral("Indicadores e alertas serão implementados aqui.")));
     for (MainWindowPage& page : pages) {
-        addPage(page.title, page.widget, std::move(page.refresh));
+        addPage(page.title, std::move(page.widget), std::move(page.refresh));
     }
 
     layout->addWidget(navigation_);
@@ -35,9 +35,12 @@ MainWindow::MainWindow(std::vector<MainWindowPage> pages, QWidget* parent)
     navigation_->setCurrentRow(0);
 }
 
-void MainWindow::addPage(const QString& title, QWidget* page, std::function<void()> refresh) {
+void MainWindow::addPage(const QString& title, std::unique_ptr<QWidget> ownedPage,
+                         std::function<void()> refresh) {
     auto* item = new QListWidgetItem(title, navigation_);
+    QWidget* page = ownedPage.get();
     pages_->addWidget(page);
+    ownedPage.release();
     connect(navigation_, &QListWidget::currentItemChanged, page,
         [this, item, page, refresh = std::move(refresh)](QListWidgetItem* current, QListWidgetItem*) {
             if (current != item) return;
@@ -46,8 +49,9 @@ void MainWindow::addPage(const QString& title, QWidget* page, std::function<void
         });
 }
 
-QWidget* MainWindow::createPlaceholderPage(const QString& title, const QString& description) {
-    auto* page = new QWidget(pages_);
+std::unique_ptr<QWidget> MainWindow::createPlaceholderPage(const QString& title, const QString& description) {
+    auto ownedPage = std::make_unique<QWidget>();
+    auto* page = ownedPage.get();
     auto* layout = new QVBoxLayout(page);
     auto* heading = new QLabel(title, page);
     QFont headingFont = heading->font();
@@ -59,5 +63,5 @@ QWidget* MainWindow::createPlaceholderPage(const QString& title, const QString& 
     layout->addWidget(heading);
     layout->addWidget(body);
     layout->addStretch();
-    return page;
+    return ownedPage;
 }

@@ -8,6 +8,9 @@
 #include "Resource.h"
 #include "Supplier.h"
 #include "Shipment.h"
+#include <algorithm>
+#include <limits>
+#include <stdexcept>
 #include <utility>
 #include "bodies/BurgerStoreBody.h"
 using namespace std;
@@ -47,6 +50,26 @@ T* searchObject(const vector<T*>& container, int id) {
     return nullptr;
 }
 
+template <typename T>
+void addOwned(vector<T*>& container, std::unique_ptr<T> object) {
+    if (object) {
+        container.push_back(object.get());
+        object.release();
+    }
+}
+
+template <typename T>
+int nextId(const vector<T*>& objects) {
+    int largest = 0;
+    for (const T* object : objects) {
+        if (object) largest = std::max(largest, object->getId());
+    }
+    if (largest == std::numeric_limits<int>::max()) {
+        throw std::runtime_error("No identifiers available.");
+    }
+    return largest + 1;
+}
+
 }
 
 /**
@@ -54,9 +77,6 @@ T* searchObject(const vector<T*>& container, int id) {
  */
 BurgerStore::BurgerStore() {}
 
-/**
- * @copydoc BurgerStore::~BurgerStore
- */
 BurgerStore::~BurgerStore() = default;
 
 /**
@@ -66,11 +86,11 @@ BurgerStore::BurgerStore(const BurgerStore& other) : BurgerStore() {
     pImpl_->generalInventory = other.pImpl_->generalInventory;
     pImpl_->shelfLifeTable = other.pImpl_->shelfLifeTable;
     for (const Resource* r : other.pImpl_->resourceList)
-        pImpl_->resourceList.push_back(BurgerFactory::copyResource(*r));
+        addResource(BurgerFactory::copyResourceOwned(*r));
     for (const Supplier* s : other.pImpl_->supplierList)
-        pImpl_->supplierList.push_back(BurgerFactory::copySupplier(*s));
+        addSupplier(BurgerFactory::copySupplierOwned(*s));
     for (const Shipment* s : other.pImpl_->shipmentList)
-        pImpl_->shipmentList.push_back(BurgerFactory::copyShipment(*s));
+        addShipment(BurgerFactory::copyShipmentOwned(*s));
 }
 
 /**
@@ -105,46 +125,67 @@ BurgerStore& BurgerStore::operator=(BurgerStore&& other) {
 
 //add 
 
-/**
- * @copydoc BurgerStore::addResource
- */
 void BurgerStore::addResource(Resource* resource) {
     addObject(pImpl_->resourceList, resource);
 }
 
-/**
- * @copydoc BurgerStore::addSupplier
- */
 void BurgerStore::addSupplier(Supplier* supplier) {
     addObject(pImpl_->supplierList, supplier);
 }
 
-/**
- * @copydoc BurgerStore::addShipment
- */
 void BurgerStore::addShipment(Shipment* shipment) {
     addObject(pImpl_->shipmentList, shipment);
 }
 
 
+void BurgerStore::addResource(std::unique_ptr<Resource> resource) {
+    addOwned(pImpl_->resourceList, std::move(resource));
+}
+
+void BurgerStore::addSupplier(std::unique_ptr<Supplier> supplier) {
+    addOwned(pImpl_->supplierList, std::move(supplier));
+}
+
+void BurgerStore::addShipment(std::unique_ptr<Shipment> shipment) {
+    addOwned(pImpl_->shipmentList, std::move(shipment));
+}
+
+bool BurgerStore::hasResourceNamed(const std::string& name) const {
+    return std::any_of(pImpl_->resourceList.begin(), pImpl_->resourceList.end(),
+                       [&name](const Resource* resource) { return resource->hasName(name); });
+}
+
+bool BurgerStore::hasSupplierCnpj(const std::string& cnpj) const {
+    return std::any_of(pImpl_->supplierList.begin(), pImpl_->supplierList.end(),
+                       [&cnpj](const Supplier* supplier) { return supplier->getCnpj() == cnpj; });
+}
+
+int BurgerStore::nextResourceId() const { return nextId(pImpl_->resourceList); }
+int BurgerStore::nextSupplierId() const { return nextId(pImpl_->supplierList); }
+int BurgerStore::nextShipmentId() const { return nextId(pImpl_->shipmentList); }
+
+void BurgerStore::forEachResource(const std::function<void(const Resource&)>& visit) const {
+    for (const Resource* resource : pImpl_->resourceList) visit(*resource);
+}
+
+void BurgerStore::forEachSupplier(const std::function<void(const Supplier&)>& visit) const {
+    for (const Supplier* supplier : pImpl_->supplierList) visit(*supplier);
+}
+
+void BurgerStore::forEachShipment(const std::function<void(const Shipment&)>& visit) const {
+    for (const Shipment* shipment : pImpl_->shipmentList) visit(*shipment);
+}
+
 //Search id
-/**
- * @copydoc BurgerStore::searchResource
- */
+
 Resource* BurgerStore::searchResource(int id) const {
     return searchObject(pImpl_->resourceList, id);
 }
 
-/**
- * @copydoc BurgerStore::searchSupplier
- */
 Supplier* BurgerStore::searchSupplier(int id) const {
     return searchObject(pImpl_->supplierList, id);
 }
 
-/**
- * @copydoc BurgerStore::searchShipment
- */
 Shipment* BurgerStore::searchShipment(int id) const {
     return searchObject(pImpl_->shipmentList, id);
 }

@@ -36,103 +36,61 @@ Supplier& Supplier::operator=(const Supplier& other) {
     return *this;
 }
 
-/**
- * @copydoc Supplier::~Supplier
- */
 Supplier::~Supplier() = default;
 
-/**
- * @copydoc Supplier::getId
- */
 int Supplier::getId() const {
     return pImpl_->id;
 }
 
-/**
- * @copydoc Supplier::getName
- */
 string Supplier::getName() const {
     return pImpl_->name;
 }
 
-/**
- * @copydoc Supplier::getCnpj
- */
 string Supplier::getCnpj() const {
     return pImpl_->cnpj;
 }
 
-/**
- * @copydoc Supplier::getContact
- */
 string Supplier::getContact() const {
     return pImpl_->contact;
 }
 
-/**
- * @copydoc Supplier::getDeliveryTerms
- */
 string Supplier::getDeliveryTerms() const {
     return pImpl_->deliveryTerms;
 }
 
-/**
- * @copydoc Supplier::isActive
- */
 bool Supplier::isActive() const {
     return pImpl_->active;
 }
 
-/**
- * @copydoc Supplier::canReceiveShipments
- */
 bool Supplier::canReceiveShipments() const {
     return pImpl_->active;
 }
 
-/**
- * @copydoc Supplier::setId
- */
 void Supplier::setId(int id) {
     makeUnique(pImpl_);
     pImpl_->id = id;
 }
 
-/**
- * @copydoc Supplier::setName
- */
 void Supplier::setName(const string& name) {
     makeUnique(pImpl_);
     pImpl_->name = name;
 }
 
-/**
- * @copydoc Supplier::setCnpj
- */
 void Supplier::setCnpj(const string& cnpj) {
     makeUnique(pImpl_);
     pImpl_->cnpj = cnpj;
 }
 
-/**
- * @copydoc Supplier::setContact
- */
 void Supplier::setContact(const string& contact) {
     makeUnique(pImpl_);
     pImpl_->contact = contact;
 }
 
-/**
- * @copydoc Supplier::setDeliveryTerms
- */
 void Supplier::setDeliveryTerms(const string& deliveryTerms) {
     makeUnique(pImpl_);
     pImpl_->deliveryTerms = deliveryTerms;
 }
 
-/**
- * @copydoc Supplier::setActive
- */
 void Supplier::setActive(bool active) {
     makeUnique(pImpl_);
     pImpl_->active = active;

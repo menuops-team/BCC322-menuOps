@@ -156,7 +156,6 @@ void UnitInventoryTests::unit_Inventory_getBatches() {
     assert(constRef[1].getId() == 2);
 }
 
-/** @copydoc UnitInventoryTests::unit_Inventory_bulkUpdatesAreAtomic */
 void UnitInventoryTests::unit_Inventory_bulkUpdatesAreAtomic() {
     Inventory inventory(vector<Batch>{makeBatch(1), makeBatch(2)});
     inventory.addBatches(vector<Batch>{makeBatch(3)});

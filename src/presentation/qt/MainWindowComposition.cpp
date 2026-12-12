@@ -10,20 +10,33 @@
 #include "ReportsPage.h"
 #include "ResourcesPage.h"
 #include "SupplierPage.h"
+#include <memory>
+#include <utility>
 
-std::vector<MainWindowPage> createMainWindowPages(const MainWindowPorts& ports) {
-    auto* resourcesPage = new ResourcesPage(ports.catalog, ports.resourceQueries);
-    auto* inventoryPage = new InventoryPage(ports.stock, ports.resourceQueries, ports.batchQueries);
-    auto* supplierPage = new SupplierPage(ports.suppliers, ports.supplierQueries);
-    auto* receivingPage = new ReceivingPage(ports.receiving, ports.resourceQueries,
-                                            ports.supplierQueries, ports.shipmentQueries);
-    auto* reportsPage = new ReportsPage(ports.resourceQueries, ports.reports);
+namespace {
+template <typename Page, typename... Args>
+MainWindowPage makePage(const QString& title, Args&... args) {
+    auto page = std::make_unique<Page>(args...);
+    auto* pagePtr = page.get();
+    return {title, std::move(page), [pagePtr]() { pagePtr->refresh(); }};
+}
+}
 
-    return {
-        {QStringLiteral("Recursos"), resourcesPage, [resourcesPage]() { resourcesPage->refresh(); }},
-        {QStringLiteral("Estoque"), inventoryPage, [inventoryPage]() { inventoryPage->refresh(); }},
-        {QStringLiteral("Fornecedores"), supplierPage, [supplierPage]() { supplierPage->refresh(); }},
-        {QStringLiteral("Recebimentos"), receivingPage, [receivingPage]() { receivingPage->refresh(); }},
-        {QStringLiteral("Relatórios"), reportsPage, [reportsPage]() { reportsPage->refresh(); }}
-    };
+MainWindowPage makeResourcesPage(IResourceCatalog& catalog, IResourceQueries& queries) {
+    return makePage<ResourcesPage>(QStringLiteral("Recursos"), catalog, queries);
+}
+MainWindowPage makeInventoryPage(IStockMaintenance& stock, IResourceQueries& resources,
+                                 IBatchQueries& batches) {
+    return makePage<InventoryPage>(QStringLiteral("Estoque"), stock, resources, batches);
+}
+MainWindowPage makeSupplierPage(ISupplierRegistry& suppliers, ISupplierQueries& queries) {
+    return makePage<SupplierPage>(QStringLiteral("Fornecedores"), suppliers, queries);
+}
+MainWindowPage makeReceivingPage(IReceiving& receiving, IResourceQueries& resources,
+                                 ISupplierQueries& suppliers, IShipmentQueries& shipments) {
+    return makePage<ReceivingPage>(QStringLiteral("Recebimentos"), receiving, resources,
+                                   suppliers, shipments);
+}
+MainWindowPage makeReportsPage(IResourceQueries& resources, ISupplierReports& reports) {
+    return makePage<ReportsPage>(QStringLiteral("Relatórios"), resources, reports);
 }

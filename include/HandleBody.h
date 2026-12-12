@@ -1,96 +1,84 @@
-/*!
- \file Bridge.h
- \brief The classes Handle and Body implements "bridge" design pattern (also known as 
-	"handle/body idiom").The class Body was implemented based on the class teCounted
-	writed by Ricardo Cartaxo and Gilberto Câmara and founded in the geographic library TerraLib.
- \author Prof. Tiago Garcia de Senna Carneiro - UFOP, MG, Brazil
-*/
+/**
+ * @file HandleBody.h
+ * @brief Implements the handle/body idiom with shared reference counting.
+ * @author Prof. Tiago Garcia de Senna Carneiro - UFOP, MG, Brazil
+ */
 
 #if ! defined( HANDLE_BODY )
 #define HANDLE_BODY
 
-/** 
- * \brief
+/**
+ * @brief Lightweight, reference-counted owner of an implementation object.
  *
- * The classes Handle and Body implements the "bridge" design pattern (also known as
- * "handle/body idiom").
- * 
+ * Copies share the same implementation. The implementation type must provide
+ * attach() and detach() operations.
  */
-template <class T> 
+template <class T>
 class Handle
 {
+public:
+    /** @brief Creates a new implementation and attaches this handle to it. */
+    Handle() {
+        pImpl_ = new T;
+        pImpl_->attach();
+    }
 
-public:	
+    /** @brief Detaches this handle from its implementation. */
+    virtual ~Handle() { pImpl_->detach(); }
 
-	/// constructor
-	Handle( ){  
-		pImpl_ = new T; 
-        pImpl_->attach();  
-	}
-	
-	/// Destructor
-	virtual ~Handle(){ pImpl_->detach(); 	}
+    /** @brief Copies a handle and attaches it to the shared implementation. */
+    Handle(const Handle& hd) : pImpl_(hd.pImpl_) { pImpl_->attach(); }
 
-	/// copy constructor 
-	Handle( const Handle& hd ):pImpl_( hd.pImpl_ ) { pImpl_->attach();  }
+    /** @brief Replaces this handle's implementation with another handle's implementation. */
+    Handle<T>& operator=(const Handle& hd) {
+        if (this != &hd) {
+            hd.pImpl_->attach();
+            pImpl_->detach();
+            pImpl_ = hd.pImpl_;
+        }
+        return *this;
+    }
 
-	/// assignment operator
-	Handle<T>& operator=( const Handle& hd) {
-		if (  this != &hd )
-		{
-			hd.pImpl_->attach();
-			pImpl_->detach();	
-			pImpl_  = hd.pImpl_;
-		}
-		return *this;
-	}
 protected:
-
-	/// referência para a implementação
-	T *pImpl_; 
+    /** @brief Pointer to the shared implementation object. */
+    T* pImpl_;
 };
 
 /**
- * \brief
- * 
- * The class Implementation was implemented based on the class teCounted writed by Ricardo Cartaxo 
- * and Gilberto Câmara and founded in the geographic library TerraLib.
+ * @brief Base for implementations shared by Handle instances.
+ *
+ * Tracks attached handles and deletes itself when the final handle detaches.
  */
-
 class Body
-{	
+{
 public:
-	/// Constructor: zero references when the object is being built
-	Body(): refCount_ ( 0 ){  }
-	
+    /** @brief Starts with no attached handles. */
+    Body() : refCount_(0) {}
 
-	/// Increases the number of references to this object
-	void attach ()	{ refCount_++; }
+    /** @brief Increments the number of attached handles. */
+    void attach() { refCount_++; }
 
-	/// Decreases the number of references to this object.
-	/// Destroy it if there are no more references to it
-	void detach (){	
-		if ( --refCount_ == 0 )	{ 
-			delete this; 
-		}
-	}
+    /** @brief Decrements the handle count and deletes this object when it reaches zero. */
+    void detach() {
+        if (--refCount_ == 0) {
+            delete this;
+        }
+    }
 
-	/// Returns the number of references to this object
-	int refCount(){ return refCount_; }
+    /** @brief Returns the number of attached handles. */
+    int refCount() { return refCount_; }
 
-	/// Destructor
-	virtual ~Body(){}
+    /** @brief Destroys the implementation. */
+    virtual ~Body() {}
 
 private:
+    /** @brief Copy construction is disabled. */
+    Body(const Body&);
 
-	/// No copy allowed
-	Body(const Body&);
+    /** @brief Copy assignment is disabled. */
+    Body& operator=(const Body&) { return *this; }
 
-	/// Implementation
-	Body& operator=(const Body&){return *this;}
-
-	int refCount_; 	/// the number of references to this class
-
+    int refCount_; ///< Number of handles attached to this implementation.
 };
 
 #endif

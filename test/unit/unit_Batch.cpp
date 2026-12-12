@@ -20,7 +20,6 @@
 #include "bodies/ShelfLifeTableBody.h"
 #include "bodies/InventoryBody.h"
 #include "bodies/BurgerStoreBody.h"
-#include "bodies/ResourceBatchServiceBody.h"
 
 
 namespace {
@@ -223,6 +222,23 @@ void UnitBatchTests::unit_Batch_setStatus() {
     assert(batch.pImpl_->status == BatchStatus::AVAILABLE);
 }
 
+void UnitBatchTests::unit_Batch_statusAtAndUsability() {
+    Batch batch = makeBatch();
+    assert(batch.isUsable());
+    assert(batch.statusAt(Date(11, 6, 2030)) == BatchStatus::AVAILABLE);
+    assert(batch.statusAt(Date(12, 6, 2030)) == BatchStatus::NEAR_EXPIRATION);
+    assert(batch.statusAt(Date(15, 6, 2030)) == BatchStatus::NEAR_EXPIRATION);
+    assert(batch.statusAt(Date(16, 6, 2030)) == BatchStatus::EXPIRED);
+    assert(batch.getStatus() == BatchStatus::AVAILABLE); // a projection does not mutate the batch
+
+    batch.setStatus(BatchStatus::NEAR_EXPIRATION);
+    assert(batch.isUsable());
+    batch.setStatus(BatchStatus::EXPIRED);
+    assert(!batch.isUsable());
+    batch.setStatus(BatchStatus::DEPLETED);
+    assert(!batch.isUsable());
+}
+
 void run_unit_test_Batch() {
     UnitBatchTests::unit_Batch_constructor();
     UnitBatchTests::unit_Batch_copyConstructor();
@@ -236,4 +252,5 @@ void run_unit_test_Batch() {
     UnitBatchTests::unit_Batch_setPurchasePrice();
     UnitBatchTests::unit_Batch_setExpirationDate();
     UnitBatchTests::unit_Batch_setStatus();
+    UnitBatchTests::unit_Batch_statusAtAndUsability();
 }

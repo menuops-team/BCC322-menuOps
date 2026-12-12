@@ -6,6 +6,7 @@
 #ifndef RESOURCE_H
 #define RESOURCE_H
 
+#include <memory>
 #include <string>
 #include "IResource.h"
 
@@ -21,10 +22,15 @@ class Resource : public IResource, public Handle<ResourceBody> {
     friend class BurgerFactory;
 private:
 
+    explicit Resource(const std::string& name);
     Resource(const Resource& other);
     Resource(int id, const std::string& name);
 
 public:
+    /** Creates a resource awaiting a persistent identifier. */
+    static Resource create(const std::string& name);
+    static std::unique_ptr<Resource> restore(int id, const std::string& name);
+
     /**
      * @brief Assigns another resource to this one.
      * @param other Resource to copy.

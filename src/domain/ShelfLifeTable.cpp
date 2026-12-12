@@ -8,8 +8,14 @@
 #include "bodies/CopyOnWrite.h"
 using namespace std;
 
+/**
+ * @brief Constructs ShelfLifeTable and initializes the object.
+ */
 ShelfLifeTable::ShelfLifeTable() {}
 
+/**
+ * @brief Constructs ShelfLifeTable and copies the existing state into the new object.
+ */
 ShelfLifeTable::ShelfLifeTable(const ShelfLifeTable& other) : Handle<ShelfLifeTableBody>(other) {}
 
 ShelfLifeTable& ShelfLifeTable::operator=(const ShelfLifeTable& other) {

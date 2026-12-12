@@ -11,11 +11,18 @@
 
 using namespace std;
 
+/**
+ * @brief Constructs Resource and copies the existing state into the new object.
+ */
 Resource::Resource(const Resource& other) : Handle<ResourceBody>(other) {}
 
-Resource::Resource(int id, const std::string& name) {
-    setId(id);
+Resource::Resource(const std::string& name) {
+    pImpl_->id = 0;
     setName(name);
+}
+
+Resource::Resource(int id, const std::string& name) : Resource(name) {
+    setId(id);
 }
 
 Resource& Resource::operator=(const Resource& other) {
@@ -28,6 +35,7 @@ Resource::~Resource() = default;
 int Resource::getId() const {
     return pImpl_->id;
 }
+
 string Resource::getName() const {
     return pImpl_->name;
 }
@@ -39,6 +47,7 @@ void Resource::setId(int id) {
     }
     pImpl_->id = id;
 }
+
 void Resource::setName(const string& name) {
     makeUnique(pImpl_);
     if (name.find_first_not_of(" \t\n\r\f\v") == string::npos) {
@@ -48,4 +57,17 @@ void Resource::setName(const string& name) {
 }
 
 bool Resource::hasId(int id) const { return pImpl_->id == id; }
+
 bool Resource::hasName(const string& name) const { return pImpl_->name == name; }
+
+Resource Resource::create(const std::string& name) {
+    try {
+        return Resource(name);
+    } catch (const std::invalid_argument&) {
+        throw std::runtime_error("Invalid resource data.");
+    }
+}
+
+std::unique_ptr<Resource> Resource::restore(int id, const std::string& name) {
+    return std::unique_ptr<Resource>(new Resource(id, name));
+}

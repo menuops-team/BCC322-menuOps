@@ -7,7 +7,7 @@
  */
 
 #include <map>
-#include "Date.h"
+#include "DateInput.h"
 
 /**
  * @struct ShipmentDraft
@@ -15,7 +15,7 @@
  */
 struct ShipmentDraft {
     int supplierId; ///< Identifier of the supplier for this shipment.
-    Date receiptDate; ///< Date when the shipment was received.
+    DateInput receiptDate; ///< Date when the shipment was received.
     std::map<int, double> resources; ///< Quantities keyed by resource identifier.
     std::map<int, double> unitPurchasePrices; ///< Price per declared unit, keyed by resource identifier.
 
@@ -24,7 +24,7 @@ struct ShipmentDraft {
      * @param supplierId Identifier of the supplier.
      * @param receiptDate Date the shipment was received.
      */
-    ShipmentDraft(int supplierId, const Date& receiptDate) : supplierId(supplierId), receiptDate(receiptDate) {}
+    ShipmentDraft(int supplierId, const DateInput& receiptDate) : supplierId(supplierId), receiptDate(receiptDate) {}
 };
 
 #endif

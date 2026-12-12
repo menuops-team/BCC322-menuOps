@@ -57,9 +57,9 @@ public:
      */
     static void unit_Shipment_setReceiptDate();
     /**
-     * @brief Tests updating and validating Accepted on Shipment.
+     * @brief Tests inspection-based acceptance of Shipment.
      */
-    static void unit_Shipment_setAccepted();
+    static void unit_Shipment_accept();
     /**
      * @brief Tests adding Resource to Shipment.
      */

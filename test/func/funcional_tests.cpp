@@ -8,11 +8,15 @@
  */
 
 #include <cassert>
+#include <algorithm>
+#include <cmath>
+#include <optional>
 #include <map>
 #include <string>
 #include <vector>
 #include <stdexcept>
 #include "BurgerStore.h"
+#include "InMemoryInventoryRepository.h"
 #include "BurgerFactory.h"
 #include "Resource.h"
 #include "Supplier.h"
@@ -20,9 +24,39 @@
 #include "Batch.h"
 #include "BatchStatus.h"
 #include "Date.h"
+#include "DateInput.h"
 #include "ResourceBatchService.h"
+#include "ResourceBatchQueryService.h"
+#include "ResourceBatchViews.h"
+#include "ShipmentDraft.h"
 
 using namespace std;
+
+namespace {
+
+SupplierView supplierView(ResourceBatchQueryService& queries, int id) {
+    for (const SupplierView& supplier : queries.getSuppliers()) {
+        if (supplier.id == id) return supplier;
+    }
+    throw runtime_error("Expected supplier view was missing.");
+}
+
+ShipmentView shipmentView(ResourceBatchQueryService& queries, int id) {
+    for (const ShipmentView& shipment : queries.getShipments()) {
+        if (shipment.id == id) return shipment;
+    }
+    throw runtime_error("Expected shipment view was missing.");
+}
+
+int createAcceptedShipment(ResourceBatchService& service, const ShipmentDraft& draft) {
+    const int id = service.createShipment(draft);
+    if (!service.acceptShipment({id, draft.resources})) {
+        throw runtime_error("Expected the shipment inspection to match its declaration.");
+    }
+    return id;
+}
+
+}
 
 // ---------------------------------------------------------------
 // P1: Cadastrar insumo (UC1)
@@ -35,27 +69,29 @@ using namespace std;
  */
 void testP1_registerResource() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
+    ResourceBatchQueryService queries(repository);
 
     // DADO QUE blend e pao ja estao cadastrados
     int blendId = service.createResource("Blend");
-    burger.getShelfLifeTable().setShelfLife(blendId, 365);
+    service.setShelfLife(blendId, 365);
 
     int breadId = service.createResource("Pao");
-    burger.getShelfLifeTable().setShelfLife(breadId, 1);
+    service.setShelfLife(breadId, 1);
 
     // QUANDO o estoquista cadastrar o tomate
     int tomatoId = service.createResource("Tomate");
-    burger.getShelfLifeTable().setShelfLife(tomatoId, 7);
+    service.setShelfLife(tomatoId, 7);
 
     // ENTAO os insumos serao blend, pao e tomate
-    const vector<Resource*>& resources = burger.getResources();
+    const vector<ResourceView> resources = queries.getResources();
     assert(resources.size() == 3);
-    assert(resources[0]->getName() == "Blend");
-    assert(resources[1]->getName() == "Pao");
-    assert(resources[2]->getName() == "Tomate");
-    assert(burger.searchResource(tomatoId) == resources[2]);
-    assert(burger.getShelfLifeTable().getShelfLife(tomatoId) == 7);
+    assert(resources[0].name == "Blend");
+    assert(resources[1].name == "Pao");
+    assert(resources[2].name == "Tomate");
+    assert(resources[2].id == tomatoId);
+    assert(repository.findShelfLife(tomatoId) == 7);
 }
 
 // ---------------------------------------------------------------
@@ -69,7 +105,9 @@ void testP1_registerResource() {
  */
 void testP2_registerSupplier() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
+    ResourceBatchQueryService queries(repository);
 
     // DADO QUE Frigorifico X e Padaria Y ja estao cadastrados
     service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
@@ -79,18 +117,17 @@ void testP2_registerSupplier() {
     int greengrocerId = service.createSupplier("Hortifruti Z", "12.345.678/0001-95", "(31) 3555-0100", "FOB");
 
     // ENTAO os fornecedores serao X, Y e Z, e Z ficara ativo
-    const vector<Supplier*>& suppliers = burger.getSuppliers();
+    const vector<SupplierView> suppliers = queries.getSuppliers();
     assert(suppliers.size() == 3);
-    assert(suppliers[0]->getName() == "Frigorifico X");
-    assert(suppliers[1]->getName() == "Padaria Y");
-    assert(suppliers[2]->getName() == "Hortifruti Z");
+    assert(suppliers[0].name == "Frigorifico X");
+    assert(suppliers[1].name == "Padaria Y");
+    assert(suppliers[2].name == "Hortifruti Z");
 
-    Supplier* greengrocer = burger.searchSupplier(greengrocerId);
-    assert(greengrocer != nullptr);
-    assert(greengrocer->isActive());
-    assert(greengrocer->getCnpj() == "12.345.678/0001-95");
-    assert(greengrocer->getContact() == "(31) 3555-0100");
-    assert(greengrocer->getDeliveryTerms() == "FOB");
+    const SupplierView greengrocer = supplierView(queries, greengrocerId);
+    assert(greengrocer.active);
+    assert(greengrocer.cnpj == "12.345.678/0001-95");
+    assert(greengrocer.contact == "(31) 3555-0100");
+    assert(greengrocer.deliveryTerms == "FOB");
 }
 
 // ---------------------------------------------------------------
@@ -105,31 +142,31 @@ void testP2_registerSupplier() {
  */
 void testP3_registerShipmentEntry() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
+    ResourceBatchQueryService queries(repository);
 
     // DADO QUE o Frigorifico X esta cadastrado e ha 20 kg de blend na doca
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
     int blendId = service.createResource("Blend");
 
     // QUANDO o estoquista registrar a carga conferida com a NF
-    Shipment shipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
-    shipment.addResource(blendId, 20.0);
-    shipment.setAccepted(true);
-    int shipmentId = service.createShipment(shipment);
+    ShipmentDraft shipment(supplierId, DateInput{28, 10, 2026});
+    shipment.resources.emplace(blendId, 20.0);
+    int shipmentId = createAcceptedShipment(service, shipment);
 
     // ENTAO a carga fica Aceita e vinculada ao Frigorifico X
-    Shipment* registered = burger.searchShipment(shipmentId);
-    assert(registered != nullptr);
-    assert(registered->isAccepted());
-    assert(registered->getSupplierId() == supplierId);
-    assert(registered->getReceiptDate() == Date(28, 10, 2026));
+    const ShipmentView registered = shipmentView(queries, shipmentId);
+    assert(registered.accepted);
+    assert(registered.supplierId == supplierId);
+    assert(registered.receiptDate == Date(28, 10, 2026));
 
-    const std::map<int, double>& shipmentResources = registered->getResources();
+    const std::map<int, double>& shipmentResources = registered.resources;
     assert(shipmentResources.size() == 1);
     assert(shipmentResources.count(blendId) == 1);
     assert(shipmentResources.at(blendId) == 20.0);
 
-    assert(burger.getShipments().size() == 1);
+    assert(queries.getShipments().size() == 1);
 }
 
 // ---------------------------------------------------------------
@@ -144,37 +181,38 @@ void testP3_registerShipmentEntry() {
  */
 void testP4_openBatches() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
+    ResourceBatchQueryService queries(repository);
 
     // DADO QUE existe uma carga aceita de 20 kg de blend (validade 7 dias)
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
     int blendId = service.createResource("Blend");
-    burger.getShelfLifeTable().setShelfLife(blendId, 7);
+    service.setShelfLife(blendId, 7);
 
-    Shipment shipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
-    shipment.addResource(blendId, 20.0);
-    shipment.setUnitPurchasePrice(blendId, 22.75);
-    shipment.setAccepted(true);
-    int shipmentId = service.createShipment(shipment);
+    ShipmentDraft shipment(supplierId, DateInput{28, 10, 2026});
+    shipment.resources.emplace(blendId, 20.0);
+    shipment.unitPurchasePrices.emplace(blendId, 22.75);
+    int shipmentId = createAcceptedShipment(service, shipment);
 
     // ...e sem lotes registrados
-    assert(burger.getInventory().isEmpty());
+    assert(queries.getBatches().empty());
 
     // QUANDO o estoquista abrir os lotes
-    vector<int> ids = service.openBatches(shipmentId);
+    const OpenBatchesResult opened = service.openBatches(shipmentId);
 
     // ENTAO sera criado um lote de 20 kg, vencendo em 04/11/2026, AVAILABLE
-    assert(ids.size() == 1);
-    assert(burger.getInventory().getBatchCount() == 1);
+    assert(opened.status == OpenBatchesStatus::Opened && opened.batchIds.size() == 1);
+    assert(queries.getBatches().size() == 1);
 
-    const Batch& batch = burger.getInventory().getBatches()[0];
-    assert(batch.getId() == ids[0]);
-    assert(batch.getResourceId() == blendId);
-    assert(batch.getShipmentId() == shipmentId);
-    assert(batch.getQuantity() == 20.0);
-    assert(batch.getPurchasePrice() == 22.75);
-    assert(batch.getExpirationDate() == Date(4, 11, 2026));
-    assert(batch.getStatus() == BatchStatus::AVAILABLE);
+    const BatchView batch = queries.getBatches()[0];
+    assert(batch.id == opened.batchIds[0]);
+    assert(batch.resourceId == blendId);
+    assert(batch.shipmentId == shipmentId);
+    assert(batch.quantity == 20.0);
+    assert(batch.purchasePrice == 22.75);
+    assert(batch.expirationDate == Date(4, 11, 2026));
+    assert(batch.status == BatchStatus::AVAILABLE);
 }
 
 // ---------------------------------------------------------------
@@ -190,45 +228,44 @@ void testP4_openBatches() {
  */
 void testP5_reevaluateBatchStatus() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
+    ResourceBatchQueryService queries(repository);
 
     // DADO QUE existem lote 1 (blend, 20 kg, vence 04/11), lote 2 (blend, 10 kg, vence 07/11)
     // e lote 3 (pao, 10 un, vence 01/11), todos AVAILABLE
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
     int blendId = service.createResource("Blend");
-    burger.getShelfLifeTable().setShelfLife(blendId, 7);
+    service.setShelfLife(blendId, 7);
     int breadId = service.createResource("Pao");
-    burger.getShelfLifeTable().setShelfLife(breadId, 1);
+    service.setShelfLife(breadId, 1);
 
-    Shipment shipment1 = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
-    shipment1.addResource(blendId, 20.0);
-    shipment1.setAccepted(true);
-    int shipment1Id = service.createShipment(shipment1);
+    ShipmentDraft shipment1(supplierId, DateInput{28, 10, 2026});
+    shipment1.resources.emplace(blendId, 20.0);
+    int shipment1Id = createAcceptedShipment(service, shipment1);
 
-    Shipment shipment2 = BurgerFactory::createShipmentDraft(0, supplierId, Date(31, 10, 2026));
-    shipment2.addResource(blendId, 10.0);
-    shipment2.setAccepted(true);
-    int shipment2Id = service.createShipment(shipment2);
+    ShipmentDraft shipment2(supplierId, DateInput{31, 10, 2026});
+    shipment2.resources.emplace(blendId, 10.0);
+    int shipment2Id = createAcceptedShipment(service, shipment2);
 
-    Shipment shipment3 = BurgerFactory::createShipmentDraft(0, supplierId, Date(31, 10, 2026));
-    shipment3.addResource(breadId, 10.0);
-    shipment3.setAccepted(true);
-    int shipment3Id = service.createShipment(shipment3);
+    ShipmentDraft shipment3(supplierId, DateInput{31, 10, 2026});
+    shipment3.resources.emplace(breadId, 10.0);
+    int shipment3Id = createAcceptedShipment(service, shipment3);
 
-    service.openBatches(shipment1Id);
-    service.openBatches(shipment2Id);
-    service.openBatches(shipment3Id);
+    assert(service.openBatches(shipment1Id).status == OpenBatchesStatus::Opened);
+    assert(service.openBatches(shipment2Id).status == OpenBatchesStatus::Opened);
+    assert(service.openBatches(shipment3Id).status == OpenBatchesStatus::Opened);
 
     // QUANDO o estoquista reavaliar o status dos lotes em 02/11/2026
-    service.reevaluateBatchStatus(Date(2, 11, 2026));
+    service.reevaluateBatchStatus(DateInput{2, 11, 2026});
 
     // ENTAO lote 1 NEAR_EXPIRATION, lote 2 AVAILABLE, lote 3 EXPIRED, sem remover nenhum
-    const vector<Batch>& batches = burger.getInventory().getBatches();
+    const vector<BatchView> batches = queries.getBatches();
     assert(batches.size() == 3);
-    assert(batches[0].getStatus() == BatchStatus::NEAR_EXPIRATION);
-    assert(batches[1].getStatus() == BatchStatus::AVAILABLE);
-    assert(batches[2].getStatus() == BatchStatus::EXPIRED);
-    assert(burger.getInventory().getBatchCount() == 3);
+    assert(batches[0].status == BatchStatus::NEAR_EXPIRATION);
+    assert(batches[1].status == BatchStatus::AVAILABLE);
+    assert(batches[2].status == BatchStatus::EXPIRED);
+    assert(queries.getBatches().size() == 3);
 }
 
 // ---------------------------------------------------------------
@@ -244,45 +281,45 @@ void testP5_reevaluateBatchStatus() {
  */
 void testP6_priorityBatches() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
+    ResourceBatchQueryService queries(repository);
 
     // DADO QUE existem dois lotes de blend (20 kg vence 04/11, 10 kg vence 07/11)
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
     int blendId = service.createResource("Blend");
-    burger.getShelfLifeTable().setShelfLife(blendId, 7);
+    service.setShelfLife(blendId, 7);
 
-    Shipment shipment1 = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
-    shipment1.addResource(blendId, 20.0);
-    shipment1.setAccepted(true);
-    int shipment1Id = service.createShipment(shipment1);
+    ShipmentDraft shipment1(supplierId, DateInput{28, 10, 2026});
+    shipment1.resources.emplace(blendId, 20.0);
+    int shipment1Id = createAcceptedShipment(service, shipment1);
 
-    Shipment shipment2 = BurgerFactory::createShipmentDraft(0, supplierId, Date(31, 10, 2026));
-    shipment2.addResource(blendId, 10.0);
-    shipment2.setAccepted(true);
-    int shipment2Id = service.createShipment(shipment2);
+    ShipmentDraft shipment2(supplierId, DateInput{31, 10, 2026});
+    shipment2.resources.emplace(blendId, 10.0);
+    int shipment2Id = createAcceptedShipment(service, shipment2);
 
     // Abertura na ordem inversa, para o teste realmente exigir a ordenacao
-    int batch2Id = service.openBatches(shipment2Id)[0];
-    int batch1Id = service.openBatches(shipment1Id)[0];
+    const int batch2Id = service.openBatches(shipment2Id).batchIds.at(0);
+    const int batch1Id = service.openBatches(shipment1Id).batchIds.at(0);
 
     // QUANDO o chef consultar os lotes em 02/11/2026
-    std::vector<Batch> priorityBatches = service.getPriorityBatches();
+    const std::vector<BatchView> priorityBatches = queries.getPriorityBatches();
 
     // ENTAO [lote 1, lote 2], lote 1 NEAR_EXPIRATION e lote 2 AVAILABLE
     assert(priorityBatches.size() == 2);
 
-    assert(priorityBatches[0].getId() == batch1Id);
-    assert(priorityBatches[0].getQuantity() == 20.0);
-    assert(priorityBatches[0].getExpirationDate() == Date(4, 11, 2026));
-    assert(priorityBatches[0].getStatus() == BatchStatus::AVAILABLE);
+    assert(priorityBatches[0].id == batch1Id);
+    assert(priorityBatches[0].quantity == 20.0);
+    assert(priorityBatches[0].expirationDate == Date(4, 11, 2026));
+    assert(priorityBatches[0].status == BatchStatus::AVAILABLE);
 
-    assert(priorityBatches[1].getId() == batch2Id);
-    assert(priorityBatches[1].getQuantity() == 10.0);
-    assert(priorityBatches[1].getExpirationDate() == Date(7, 11, 2026));
-    assert(priorityBatches[1].getStatus() == BatchStatus::AVAILABLE);
+    assert(priorityBatches[1].id == batch2Id);
+    assert(priorityBatches[1].quantity == 10.0);
+    assert(priorityBatches[1].expirationDate == Date(7, 11, 2026));
+    assert(priorityBatches[1].status == BatchStatus::AVAILABLE);
 
     // a consulta nao altera o dominio
-    assert(burger.getInventory().getBatchCount() == 2);
+    assert(queries.getBatches().size() == 2);
 }
 
 // ---------------------------------------------------------------
@@ -297,13 +334,15 @@ void testP6_priorityBatches() {
  */
 void testA1_duplicateResource() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
+    ResourceBatchQueryService queries(repository);
 
     // DADO QUE blend e pao ja estao cadastrados
     int blendId = service.createResource("Blend");
-    burger.getShelfLifeTable().setShelfLife(blendId, 7);
+    service.setShelfLife(blendId, 7);
     int breadId = service.createResource("Pao");
-    burger.getShelfLifeTable().setShelfLife(breadId, 1);
+    service.setShelfLife(breadId, 1);
 
     // QUANDO o estoquista tentar cadastrar outro insumo chamado blend
     bool threw = false;
@@ -315,10 +354,10 @@ void testA1_duplicateResource() {
 
     // ENTAO o cadastro e recusado e continuam blend e pao
     assert(threw);
-    const vector<Resource*>& resources = burger.getResources();
+    const vector<ResourceView> resources = queries.getResources();
     assert(resources.size() == 2);
-    assert(resources[0]->getName() == "Blend");
-    assert(resources[1]->getName() == "Pao");
+    assert(resources[0].name == "Blend");
+    assert(resources[1].name == "Pao");
 }
 
 // ---------------------------------------------------------------
@@ -333,7 +372,9 @@ void testA1_duplicateResource() {
  */
 void testA2_supplierInvalidCnpj() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
+    ResourceBatchQueryService queries(repository);
 
     // DADO QUE Frigorifico X e Padaria Y ja estao cadastrados
     service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
@@ -349,10 +390,10 @@ void testA2_supplierInvalidCnpj() {
 
     // ENTAO o cadastro e recusado e continuam X e Y
     assert(threw);
-    const vector<Supplier*>& suppliers = burger.getSuppliers();
+    const vector<SupplierView> suppliers = queries.getSuppliers();
     assert(suppliers.size() == 2);
-    assert(suppliers[0]->getName() == "Frigorifico X");
-    assert(suppliers[1]->getName() == "Padaria Y");
+    assert(suppliers[0].name == "Frigorifico X");
+    assert(suppliers[1].name == "Padaria Y");
 }
 
 // ---------------------------------------------------------------
@@ -367,33 +408,29 @@ void testA2_supplierInvalidCnpj() {
  */
 void testA3_shipmentWeightMismatch() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
+    ResourceBatchQueryService queries(repository);
 
     // DADO QUE ha na doca uma carga de 20 kg de blend do Frigorifico X
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
     int blendId = service.createResource("Blend");
-    burger.getShelfLifeTable().setShelfLife(blendId, 7);
+    service.setShelfLife(blendId, 7);
 
-    Shipment shipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
-    shipment.addResource(blendId, 20.0);
+    ShipmentDraft shipment(supplierId, DateInput{28, 10, 2026});
+    shipment.resources.emplace(blendId, 20.0);
 
     int shipmentId = service.createShipment(shipment);
 
     // QUANDO o estoquista conferir e a pesagem mostrar 18 kg
-    bool accepted = service.acceptShipment(shipmentId, {18.0});
+    bool accepted = service.acceptShipment({shipmentId, {{blendId, 18.0}}});
 
     // ENTAO a carga nao e aceita e nao e possivel abrir lotes dela
     assert(!accepted);
-    assert(!burger.searchShipment(shipmentId)->isAccepted());
-
-    bool threw = false;
-    try {
-        service.openBatches(shipmentId);
-    } catch (const std::runtime_error& e) {
-        threw = (std::string(e.what()) == "Shipment has not been accepted.");
-    }
-    assert(threw);
-    assert(burger.getInventory().isEmpty());
+    assert(!shipmentView(queries, shipmentId).accepted);
+    const OpenBatchesResult opened = service.openBatches(shipmentId);
+    assert(opened.status == OpenBatchesStatus::ShipmentNotAccepted);
+    assert(queries.getBatches().empty());
 }
 
 // ---------------------------------------------------------------
@@ -403,34 +440,31 @@ void testA3_shipmentWeightMismatch() {
  * @brief A4 (UC4) - Refuses to open batches of a shipment that was not accepted.
  *
  * @details Given a 20 kg blend shipment that was not accepted, when the stock clerk
- * tries to open its batches, then "Shipment has not been accepted." is thrown and no
+ * tries to open its batches, then the result reports ShipmentNotAccepted and no
  * batch is created.
  */
 void testA4_openBatchesOfUnacceptedShipment() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
+    ResourceBatchQueryService queries(repository);
 
     // DADO QUE existe uma carga de 20 kg de blend que nao foi aceita
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
     int blendId = service.createResource("Blend");
-    burger.getShelfLifeTable().setShelfLife(blendId, 7);
+    service.setShelfLife(blendId, 7);
 
-    Shipment shipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
-    shipment.addResource(blendId, 20.0);
+    ShipmentDraft shipment(supplierId, DateInput{28, 10, 2026});
+    shipment.resources.emplace(blendId, 20.0);
 
     int shipmentId = service.createShipment(shipment);   // sem acceptShipment
 
     // QUANDO o estoquista tentar abrir os lotes
-    bool threw = false;
-    try {
-        service.openBatches(shipmentId);
-    } catch (const std::runtime_error& e) {
-        threw = (std::string(e.what()) == "Shipment has not been accepted.");
-    }
+    const OpenBatchesResult opened = service.openBatches(shipmentId);
 
-    // ENTAO a excecao e lancada e nenhum lote e criado
-    assert(threw);
-    assert(burger.getInventory().isEmpty());
+    // ENTAO o resultado informa que a carga nao foi aceita e nenhum lote e criado
+    assert(opened.status == OpenBatchesStatus::ShipmentNotAccepted);
+    assert(queries.getBatches().empty());
 }
 
 // ---------------------------------------------------------------
@@ -446,39 +480,217 @@ void testA4_openBatchesOfUnacceptedShipment() {
  */
 void testA8_expiredBatchNotListed() {
     BurgerStore burger = BurgerStore();
-    ResourceBatchService service(burger);
+    InMemoryInventoryRepository repository(burger);
+    ResourceBatchService service(repository);
+    ResourceBatchQueryService queries(repository);
 
     // DADO QUE o inventario tem blend (vence 04/11) e pao (venceu 01/11)
     int supplierId = service.createSupplier("Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
     int blendId = service.createResource("Blend");
-    burger.getShelfLifeTable().setShelfLife(blendId, 7);
+    service.setShelfLife(blendId, 7);
     int breadId = service.createResource("Pao");
-    burger.getShelfLifeTable().setShelfLife(breadId, 1);
+    service.setShelfLife(breadId, 1);
 
-    Shipment blendShipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(28, 10, 2026));
-    blendShipment.addResource(blendId, 20.0);
-    int blendShipmentId = service.createShipment(blendShipment);
+    ShipmentDraft blendShipment(supplierId, DateInput{28, 10, 2026});
+    blendShipment.resources.emplace(blendId, 20.0);
+    int blendShipmentId = createAcceptedShipment(service, blendShipment);
 
-    service.acceptShipment(blendShipmentId, {20.0});
+    ShipmentDraft breadShipment(supplierId, DateInput{31, 10, 2026});
+    breadShipment.resources.emplace(breadId, 10.0);
+    int breadShipmentId = createAcceptedShipment(service, breadShipment);
 
-    Shipment breadShipment = BurgerFactory::createShipmentDraft(0, supplierId, Date(31, 10, 2026));
-    breadShipment.addResource(breadId, 10.0);
-    int breadShipmentId = service.createShipment(breadShipment);
-
-    service.acceptShipment(breadShipmentId, {10.0});
-
-    int batch1Id = service.openBatches(blendShipmentId)[0];
-    int batch3Id = service.openBatches(breadShipmentId)[0];
+    int batch1Id = service.openBatches(blendShipmentId).batchIds.at(0);
+    int batch3Id = service.openBatches(breadShipmentId).batchIds.at(0);
 
     // QUANDO o chef consultar os lotes em 02/11/2026
-    service.reevaluateBatchStatus(Date(2, 11, 2026));
-    vector<Batch> priorityBatches = service.getPriorityBatches();
+    service.reevaluateBatchStatus(DateInput{2, 11, 2026});
+    vector<BatchView> priorityBatches = queries.getPriorityBatches();
 
     // ENTAO o lote vencido nao aparece e a lista e [lote 1]
     assert(priorityBatches.size() == 1);
-    assert(priorityBatches[0].getId() == batch1Id);
-    assert(priorityBatches[0].getId() != batch3Id);
+    assert(priorityBatches[0].id == batch1Id);
+    assert(priorityBatches[0].id != batch3Id);
 
     // o lote vencido continua no inventario, marcado como EXPIRED
-    assert(burger.getInventory().getBatchCount() == 2);
+    const auto batches = queries.getBatches();
+    assert(batches.size() == 2);
+    assert(batches[1].id == batch3Id && batches[1].status == BatchStatus::EXPIRED);
+}
+
+namespace {
+
+bool qnear(double a, double b) {
+    return std::fabs(a - b) < 1e-6;
+}
+
+struct QFixture {
+    BurgerStore burger;
+    InMemoryInventoryRepository repository;
+    ResourceBatchService service;
+    ResourceBatchQueryService queries;
+    int x, y, z, w, blend, bread;
+
+    QFixture() : burger(), repository(burger), service(repository), queries(repository) {
+        x = service.createSupplier(
+            "Frigorifico X", "11.222.333/0001-81", "contato", "FOB");
+        y = service.createSupplier(
+            "Padaria Y", "11.444.777/0001-61", "contato", "CIF");
+        z = service.createSupplier(
+            "Hortifruti Z", "12.345.678/0001-95", "contato", "FOB");
+        w = service.createSupplier(
+            "Frigorifico W", "13.456.789/0001-36", "contato", "FOB");
+
+        blend = service.createResource("Blend");
+        bread = service.createResource("Pao");
+    }
+
+    void ship(int supplierId, int resourceId, double quantity, double price, bool accepted) {
+        ShipmentDraft draft(supplierId, DateInput{1, 6, 2026});
+        draft.resources[resourceId] = quantity;
+        draft.unitPurchasePrices[resourceId] = price;
+
+        const int shipmentId = service.createShipment(draft);
+        if (accepted) {
+            assert(service.acceptShipment({shipmentId, {{resourceId, quantity}}}));
+        }
+    }
+};
+
+}
+void testP7_supplierPerformanceReport() {
+    QFixture f;
+    f.ship(f.x, f.blend, 20, 32.5, true);
+    f.ship(f.x, f.blend, 10, 33, true);
+    f.ship(f.y, f.bread, 50, 1.5, true);
+    auto r = f.queries.getSupplierPerformanceReport();
+    assert(r.size() == 4);
+    assert(r[0].supplierId == f.x
+            && r[0].shipmentCount == 2
+            && r[0].acceptedShipmentCount == 2
+            && qnear(r[0].receivedQuantity, 30)
+            && qnear(r[0].purchasedValue, 980)
+            && qnear(r[0].acceptanceRate, 1));
+    assert(r[1].supplierId == f.y
+            && r[1].shipmentCount == 1
+            && r[1].acceptedShipmentCount == 1
+            && qnear(r[1].receivedQuantity, 50)
+            && qnear(r[1].purchasedValue, 75));
+}
+
+void testA12_supplierWithoutShipmentsInPerformanceReport() {
+    QFixture f;
+    auto r = f.queries.getSupplierPerformanceReport();
+    auto i = find_if(r.begin(), r.end(), [&](const SupplierPerformanceView& v) {
+            return v.supplierId == f.z;
+    });
+    assert(i != r.end()
+            && i->shipmentCount == 0
+            && i->acceptedShipmentCount == 0
+            && qnear(i->receivedQuantity, 0)
+            && qnear(i->purchasedValue, 0)
+            && qnear(i->acceptanceRate, 0));
+}
+
+void testP8_rankSuppliersByPurchasedValue() {
+    QFixture f;
+    f.ship(f.x, f.blend, 20, 32.5, true);
+    f.ship(f.x, f.blend, 10, 33, true);
+    f.ship(f.y, f.bread, 50, 1.5, true);
+    auto r = f.queries.rankSuppliersByPurchasedValue();
+    assert(r.size() == 4
+            && r[0].position == 1
+            && r[0].supplierId == f.x
+            && qnear(r[0].purchasedValue, 980)
+            && qnear(r[0].share, 980.0 / 1055)
+            && r[1].position == 2
+            && r[1].supplierId == f.y
+            && qnear(r[1].purchasedValue, 75)
+            && qnear(r[1].share, 75.0 / 1055));
+}
+
+void testA13_supplierRankingTieBreaksById() {
+    QFixture f;
+    f.ship(f.y, f.bread, 10, 4, true);
+    f.ship(f.x, f.blend, 5, 8, true);
+    auto r = f.queries.rankSuppliersByPurchasedValue();
+    assert(r[0].position == 1
+            && r[0].supplierId == f.x
+            && r[1].position == 2
+            && r[1].supplierId == f.y
+            && qnear(r[0].purchasedValue, r[1].purchasedValue));
+}
+
+void testP9_compareResourcePricesBySupplier() {
+    QFixture f;
+    f.ship(f.x, f.blend, 20, 32.5, true);
+    f.ship(f.x, f.blend, 10, 33, true);
+    f.ship(f.w, f.blend, 15, 31, true);
+    auto r = f.queries.compareResourcePricesBySupplier(f.blend);
+    assert(r.size() == 2
+            && r[0].supplierId == f.w
+            && qnear(r[0].weightedAveragePrice, 31)
+            && qnear(r[0].totalQuantity, 15)
+            && r[1].supplierId == f.x
+            && qnear(r[1].weightedAveragePrice, 32 + 2.0 / 3)
+            && qnear(r[1].totalQuantity, 30));
+}
+
+void testA14_compareResourcePricesIgnoresZeroPrice() {
+    QFixture f;
+    f.ship(f.x, f.blend, 10, 32.5, true);
+    f.ship(f.w, f.blend, 100, 0, true);
+    auto r = f.queries.compareResourcePricesBySupplier(f.blend);
+    assert(r.size() == 1
+            && r[0].supplierId == f.x
+            && qnear(r[0].weightedAveragePrice, 32.5));
+}
+
+void testP10_findCheapestSupplierForResource() {
+    QFixture f;
+    f.ship(f.x, f.blend, 20, 32.5, true);
+    f.ship(f.x, f.blend, 10, 33, true);
+    f.ship(f.w, f.blend, 15, 31, true);
+    auto r = f.queries.findCheapestSupplierForResource(f.blend);
+    assert(r.has_value()
+            && r->supplierId == f.w
+            && qnear(r->weightedAveragePrice, 31));
+}
+
+void testA15_findCheapestSupplierWithoutValidPrice() {
+    QFixture f;
+    f.ship(f.x, f.blend, 20, 0, true);
+    f.ship(f.w, f.blend, 15, 31, false);
+    assert(!f.queries.findCheapestSupplierForResource(f.blend).has_value());
+}
+
+void testP11_shipmentAcceptanceRates() {
+    QFixture f;
+    f.ship(f.x, f.blend, 1, 32.5, true);
+    f.ship(f.x, f.blend, 1, 32.5, true);
+    f.ship(f.x, f.blend, 1, 32.5, true);
+    f.ship(f.x, f.blend, 1, 32.5, false);
+    f.ship(f.y, f.bread, 1, 1.5, true);
+    f.ship(f.y, f.bread, 1, 1.5, true);
+    auto r = f.queries.getShipmentAcceptanceRates();
+    assert(r.size() == 4
+            && r[0].supplierId == f.x
+            && r[0].registeredShipments == 4
+            && r[0].acceptedShipments == 3
+            && qnear(r[0].acceptanceRate, .75)
+            && r[1].supplierId == f.y
+            && r[1].registeredShipments == 2
+            && r[1].acceptedShipments == 2
+            && qnear(r[1].acceptanceRate, 1));
+}
+
+void testA16_supplierWithoutShipmentsHasZeroAcceptanceRate() {
+    QFixture f;
+    auto r = f.queries.getShipmentAcceptanceRates();
+    auto i = find_if(r.begin(), r.end(), [&](const SupplierAcceptanceRateView& v) {
+            return v.supplierId == f.z;
+    });
+    assert(i != r.end()
+            && i->registeredShipments == 0
+            && i->acceptedShipments == 0
+            && qnear(i->acceptanceRate, 0));
 }

@@ -3,15 +3,23 @@
  * @brief Implements shipment creation, storage, and quantity tracking.
  */
 
-#include "../include/Shipment.h"
+#include "Shipment.h"
+
 #include <cmath>
+#include <set>
 #include <stdexcept>
 #include "bodies/ShipmentBody.h"
 #include "bodies/CopyOnWrite.h"
 using namespace std;
 
+/**
+ * @brief Constructs Shipment and copies the existing state into the new object.
+ */
 Shipment::Shipment(const Shipment& other) : Handle<ShipmentBody>(other) {}
 
+/**
+ * @brief Constructs Shipment and initializes the object.
+ */
 Shipment::Shipment(int id, int supplierId, const Date& receiptDate) {
     pImpl_->receiptDate = receiptDate;
     pImpl_->id = id;
@@ -19,6 +27,9 @@ Shipment::Shipment(int id, int supplierId, const Date& receiptDate) {
     pImpl_->accepted = false;
 }
 
+/**
+ * @brief Assigns another Shipment state to this object.
+ */
 Shipment& Shipment::operator=(const Shipment& other) {
     Handle<ShipmentBody>::operator=(other);
     return *this;
@@ -57,11 +68,6 @@ void Shipment::setReceiptDate(const Date& receiptDate) {
     pImpl_->receiptDate = receiptDate;
 }
 
-void Shipment::setAccepted(bool accepted) {
-    makeUnique(pImpl_);
-    pImpl_->accepted = accepted;
-}
-
 void Shipment::addResource(int resourceId, double quantity) {
     makeUnique(pImpl_);
     pImpl_->resources[resourceId] += quantity;
@@ -73,6 +79,9 @@ bool Shipment::removeResource(int resourceId) {
     return pImpl_->resources.erase(resourceId) > 0;
 }
 
+/**
+ * @brief Implements getResources for Shipment.
+ */
 const std::map<int, double>& Shipment::getResources() const {
     return pImpl_->resources;
 }
@@ -93,6 +102,9 @@ double Shipment::getUnitPurchasePrice(int resourceId) const {
     return price != pImpl_->unitPurchasePrices.end() ? price->second : 0.0;
 }
 
+/**
+ * @brief Implements getUnitPurchasePrices for Shipment.
+ */
 const std::map<int, double>& Shipment::getUnitPurchasePrices() const {
     return pImpl_->unitPurchasePrices;
 }
@@ -101,18 +113,89 @@ bool Shipment::canBeAccepted() const {
     return !pImpl_->accepted && !pImpl_->resources.empty();
 }
 
-bool Shipment::matchesMeasuredQuantities(const vector<double>& quantities) const {
-    if (pImpl_->resources.empty() || pImpl_->resources.size() != quantities.size()) return false;
-    map<int, double>::const_iterator item = pImpl_->resources.begin();
-    vector<double>::const_iterator measured = quantities.begin();
-    for (; item != pImpl_->resources.end(); ++item, ++measured) {
-        if (!std::isfinite(item->second) || !std::isfinite(*measured) ||
-            std::fabs(item->second - *measured) > 1e-6) return false;
+bool Shipment::accept(const std::map<int, double>& measured) {
+    const auto& declared = getResources();
+    if (!canBeAccepted() || declared.size() != measured.size()) return false;
+
+    for (const auto& [resourceId, quantity] : measured) {
+        const auto item = declared.find(resourceId);
+        if (item == declared.end() || !std::isfinite(item->second) || !std::isfinite(quantity) ||
+            std::fabs(item->second - quantity) > 1e-6) {
+            return false;
+        }
     }
+
+    makeUnique(pImpl_);
+    pImpl_->accepted = true;
     return true;
 }
 
-void Shipment::accept() {
-    makeUnique(pImpl_);
-    pImpl_->accepted = true;
+Shipment Shipment::create(int supplierId, const Date& receiptDate,
+    const std::map<int, double>& resources, const std::map<int, double>& unitPurchasePrices) {
+    if (!receiptDate.isValid()) throw std::runtime_error("Invalid receipt date.");
+
+    Shipment shipment(0, supplierId, receiptDate);
+    for (const auto& [resourceId, quantity] : resources) {
+        if (!std::isfinite(quantity) || quantity <= 0.0) {
+            throw std::runtime_error("Invalid shipment items.");
+        }
+        shipment.addResource(resourceId, quantity);
+    }
+    for (const auto& [resourceId, price] : unitPurchasePrices) {
+        shipment.setUnitPurchasePrice(resourceId, price);
+    }
+    return shipment;
+}
+
+std::unique_ptr<Shipment> Shipment::restore(int id, int supplierId, const Date& receiptDate,
+    bool accepted, const std::map<int, double>& resources,
+    const std::map<int, double>& unitPurchasePrices) {
+    auto shipment = std::unique_ptr<Shipment>(new Shipment(id, supplierId, receiptDate));
+    shipment->pImpl_->resources = resources;
+    for (const auto& [resourceId, price] : unitPurchasePrices) {
+        shipment->setUnitPurchasePrice(resourceId, price);
+    }
+    shipment->pImpl_->accepted = accepted;
+    return shipment;
+}
+
+std::vector<BatchDraft> Shipment::draftBatches(const std::map<int, int>& shelfLives) const {
+    if (!isAccepted()) throw std::logic_error("Shipment has not been accepted.");
+
+    std::vector<BatchDraft> drafts;
+    drafts.reserve(getResources().size());
+    const Date receiptDate = getReceiptDate();
+    for (const auto& [resourceId, quantity] : getResources()) {
+        const int days = shelfLives.at(resourceId);
+        if (days <= 0) throw std::invalid_argument("Shelf life must be positive.");
+        drafts.push_back({getId(), resourceId, quantity, getUnitPurchasePrice(resourceId),
+                          receiptDate.addDays(days), BatchStatus::AVAILABLE, days});
+    }
+    return drafts;
+}
+
+void Shipment::validateDrafts(const std::vector<BatchDraft>& drafts) const {
+    const auto& items = getResources();
+    if (items.size() != drafts.size()) {
+        throw std::invalid_argument("Expected one batch per item in an accepted shipment.");
+    }
+
+    const Date receiptDate = getReceiptDate();
+    std::set<int> seen;
+    for (const BatchDraft& draft : drafts) {
+        if (draft.shipmentId != getId()) {
+            throw std::invalid_argument("Batch shipment does not match.");
+        }
+        const auto item = items.find(draft.resourceId);
+        if (item == items.end() || !seen.insert(draft.resourceId).second) {
+            throw std::invalid_argument("Expected one batch per item in an accepted shipment.");
+        }
+        if (draft.quantity != item->second ||
+            draft.purchasePrice != getUnitPurchasePrice(draft.resourceId)) {
+            throw std::invalid_argument("Batch does not match the declared shipment item.");
+        }
+        if (receiptDate.daysBetween(draft.expirationDate) != draft.shelfLifeDays) {
+            throw std::invalid_argument("Batch expiration does not match the shipment receipt date and shelf life.");
+        }
+    }
 }

@@ -60,6 +60,10 @@ public:
      * @brief Tests updating and validating Status on Batch.
      */
     static void unit_Batch_setStatus();
+    /**
+     * @brief Tests reference-date status and consumption eligibility.
+     */
+    static void unit_Batch_statusAtAndUsability();
 };
 
 /** @brief Runs every unit test of Batch. */

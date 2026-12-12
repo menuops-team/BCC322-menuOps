@@ -4,6 +4,7 @@
  */
 
 #include "Batch.h"
+#include "BatchPriority.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -12,6 +13,9 @@
 
 using namespace std;
 
+/**
+ * @brief Constructs Batch and initializes the object.
+ */
 Batch::Batch(int id, int resourceId, int shipmentId, double quantity, double purchasePrice, 
     const Date& expirationDate, BatchStatus status) {
     setId(id);
@@ -23,6 +27,9 @@ Batch::Batch(int id, int resourceId, int shipmentId, double quantity, double pur
     setStatus(status);
 }
 
+/**
+ * @brief Constructs Batch and copies the existing state into the new object.
+ */
 Batch::Batch(const Batch& other) : Handle<BatchBody>(other) {}
 
 Batch& Batch::operator=(const Batch& other) {
@@ -61,10 +68,18 @@ BatchStatus Batch::getStatus() const {
 }
 
 bool Batch::isUsable() const {
-    return (pImpl_->status == BatchStatus::AVAILABLE || pImpl_->status == BatchStatus::NEAR_EXPIRATION)
-        && pImpl_->quantity > 0.0;
+    return BatchPriority::isUsable(getQuantity(), getStatus());
 }
 
+BatchStatus Batch::statusAt(const Date& today) const {
+    constexpr int nearExpirationDays = 3;
+    if (getQuantity() <= 0.0) return BatchStatus::DEPLETED;
+
+    const auto daysLeft = today.daysBetween(getExpirationDate());
+    if (daysLeft < 0) return BatchStatus::EXPIRED;
+    if (daysLeft <= nearExpirationDays) return BatchStatus::NEAR_EXPIRATION;
+    return BatchStatus::AVAILABLE;
+}
 
 void Batch::setId(int id) {
     makeUnique(pImpl_);

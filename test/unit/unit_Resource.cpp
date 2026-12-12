@@ -20,7 +20,6 @@
 #include "bodies/ShelfLifeTableBody.h"
 #include "bodies/InventoryBody.h"
 #include "bodies/BurgerStoreBody.h"
-#include "bodies/ResourceBatchServiceBody.h"
 
 
 using namespace std;

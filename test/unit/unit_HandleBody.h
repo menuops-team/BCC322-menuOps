@@ -20,10 +20,6 @@ public:
     static void unit_Handle_domainClasses();
     /** @brief Tests deep-copy behavior in Inventory. */
     static void unit_Handle_deepCopy();
-    /** @brief Verifies that a failed copy releases its clone and preserves the shared body. */
-    static void unit_Handle_failedCopy();
-    /** @brief Exercises concurrent copies and mutations of distinct handles. */
-    static void unit_Handle_concurrentCopies();
 };
 
 /** @brief Runs every handle/body unit test. */

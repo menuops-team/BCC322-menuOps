@@ -7,17 +7,11 @@
 #if ! defined( HANDLE_BODY )
 #define HANDLE_BODY
 
-#include <atomic>
-#include <memory>
-
 /**
  * @brief Lightweight, reference-counted owner of an implementation object.
  *
- * Copies share the same implementation. Separate handles may share ownership
- * across threads after publication. The caller must synchronize access to a
- * handle that is itself modified or destroyed concurrently, and synchronize
- * any shared mutation performed by the implementation.
- * The implementation type must provide attach() and detach() operations.
+ * Copies share the same implementation. The implementation type must provide
+ * attach() and detach() operations.
  */
 template <class T>
 class Handle
@@ -25,9 +19,8 @@ class Handle
 public:
     /** @brief Creates a new implementation and attaches this handle to it. */
     Handle() {
-        auto body = std::make_unique<T>();
-        body->attach();
-        pImpl_ = body.release();
+        pImpl_ = new T;
+        pImpl_->attach();
     }
 
     /** @brief Detaches this handle from its implementation. */
@@ -63,29 +56,29 @@ public:
     Body() : refCount_(0) {}
 
     /** @brief Increments the number of attached handles. */
-    void attach() noexcept { refCount_.fetch_add(1, std::memory_order_relaxed); }
+    void attach() { refCount_++; }
 
     /** @brief Decrements the handle count and deletes this object when it reaches zero. */
-    void detach() noexcept {
-        if (refCount_.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+    void detach() {
+        if (--refCount_ == 0) {
             delete this;
         }
     }
 
     /** @brief Returns the number of attached handles. */
-    int refCount() const noexcept { return refCount_.load(std::memory_order_acquire); }
+    int refCount() { return refCount_; }
 
     /** @brief Destroys the implementation. */
     virtual ~Body() {}
 
 private:
     /** @brief Copy construction is disabled. */
-    Body(const Body&) = delete;
+    Body(const Body&);
 
     /** @brief Copy assignment is disabled. */
-    Body& operator=(const Body&) = delete;
+    Body& operator=(const Body&) { return *this; }
 
-    std::atomic<int> refCount_; ///< Number of handles attached to this implementation.
+    int refCount_; ///< Number of handles attached to this implementation.
 };
 
 #endif

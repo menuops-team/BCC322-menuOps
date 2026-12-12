@@ -53,7 +53,11 @@ double rate(int part, int whole) {
 } // namespace
 
 ResourceBatchQueryService::ResourceBatchQueryService(const IInventoryReadModel& readModel)
-    : readModel_(readModel) {}
+    : readModel_(readModel), orderingPolicy_(&defaultOrderingPolicy_) {}
+
+ResourceBatchQueryService::ResourceBatchQueryService(const IInventoryReadModel& readModel,
+                                                     const IBatchOrderingPolicy& orderingPolicy)
+    : readModel_(readModel), orderingPolicy_(&orderingPolicy) {}
 
 std::vector<ResourceView> ResourceBatchQueryService::getResources() const {
     return readModel_.getResources();
@@ -72,16 +76,16 @@ std::vector<BatchView> ResourceBatchQueryService::getBatches() const {
 }
 
 /**
- * @details Excludes unusable batches and sorts the remainder by expiry date,
- * then by batch identifier.
+ * @details Excludes unusable batches and delegates ordering of the remainder
+ * to the policy supplied at composition time.
  */
 std::vector<BatchView> ResourceBatchQueryService::getPriorityBatches() const {
     auto batches = getBatches();
     batches.erase(std::remove_if(batches.begin(), batches.end(), [](const BatchView& batch) {
         return !BatchPriority::isUsable(batch.quantity, batch.status);
     }), batches.end());
-    std::sort(batches.begin(), batches.end(), [](const BatchView& left, const BatchView& right) {
-        return BatchPriority::precedes(left.id, left.expirationDate, right.id, right.expirationDate);
+    std::sort(batches.begin(), batches.end(), [this](const BatchView& left, const BatchView& right) {
+        return orderingPolicy_->precedes(left, right);
     });
     return batches;
 }

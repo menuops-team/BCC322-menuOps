@@ -47,8 +47,8 @@ QString statusText(BatchStatus status) {
 InventoryPage::InventoryPage(IStockMaintenance& commands, IResourceQueries& resourceQueries,
                              IBatchQueries& batchQueries, QWidget* parent)
     : QWidget(parent), commands_(commands), resourceQueries_(resourceQueries),
-      batchQueries_(batchQueries),
-      resourceSelector_(new QComboBox(this)), shelfLifeDays_(new QSpinBox(this)),
+      batchQueries_(batchQueries), resourceSelector_(new QComboBox(this)),
+      shelfLifeDays_(new QSpinBox(this)),
       model_(new QStandardItemModel(this)) {
     auto* layout = new QVBoxLayout(this);
     auto* title = new QLabel(QStringLiteral("Estoque"), this);

@@ -6,6 +6,7 @@
 #include "SqliteInventoryRepository.h"
 #include "MainWindow.h"
 #include "MainWindowComposition.h"
+#include "BatchOrderingPolicy.h"
 
 #include <QApplication>
 #include <QDir>
@@ -32,7 +33,8 @@ int main(int argc, char* argv[]) {
         SupplierRegistryService suppliers(repository);
         ReceivingService receiving(repository);
         StockMaintenanceService stock(repository);
-        ResourceBatchQueryService queries(repository);
+        FefoBatchOrderingPolicy orderingPolicy;
+        ResourceBatchQueryService queries(repository, orderingPolicy);
         std::vector<MainWindowPage> pages;
         pages.push_back(makeResourcesPage(catalog, queries));
         pages.push_back(makeInventoryPage(stock, queries, queries));
